@@ -18,7 +18,7 @@ fun MielivihkoApp() {
 
     HomeScreen(
         onCaptureClick = { showCapture = true },
-        onNoteClick = { note ->
+        onChecklistOpen = { note ->
             if (note.type == NoteType.CHECKLIST) {
                 openListNoteId = note.id
             }

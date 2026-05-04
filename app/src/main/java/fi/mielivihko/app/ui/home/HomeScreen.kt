@@ -70,13 +70,14 @@ import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.ui.components.NoteCard
 import fi.mielivihko.app.ui.components.SwipeActions
 import fi.mielivihko.app.ui.components.ThrowbackCard
+import fi.mielivihko.app.ui.editor.NoteEditorSheet
 import fi.mielivihko.app.util.DateGroup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onCaptureClick: () -> Unit,
-    onNoteClick: (Note) -> Unit = {},
+    onChecklistOpen: (Note) -> Unit = {},
     viewModel: HomeViewModel = appViewModel { HomeViewModel(it.noteRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -87,6 +88,11 @@ fun HomeScreen(
     val archivedLabel = stringResource(R.string.snackbar_archived)
     val undoLabel = stringResource(R.string.snackbar_undo)
     var actionSheetNote by remember { mutableStateOf<Note?>(null) }
+    var editorNoteId by remember { mutableStateOf<String?>(null) }
+
+    val onNoteClick: (Note) -> Unit = { note ->
+        if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else editorNoteId = note.id
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -180,6 +186,13 @@ fun HomeScreen(
             },
             onArchive = { viewModel.archive(note.id) },
             onDelete = { viewModel.softDelete(note.id) },
+        )
+    }
+
+    editorNoteId?.let { id ->
+        NoteEditorSheet(
+            noteId = id,
+            onDismiss = { editorNoteId = null },
         )
     }
 }
@@ -396,11 +409,7 @@ private fun NoteRow(
     ) {
         NoteCard(
             note = note,
-            onClick = if (note.type == NoteType.CHECKLIST) {
-                { onNoteClick(note) }
-            } else {
-                { onLongClick(note) } // tap text note → action sheet (since no edit yet)
-            },
+            onClick = { onNoteClick(note) },
             onLongClick = { onLongClick(note) },
             onTagClick = onTagClick,
         )
