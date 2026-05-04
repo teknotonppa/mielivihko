@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import fi.mielivihko.app.domain.Note
 import fi.mielivihko.app.domain.NoteColor
 import fi.mielivihko.app.domain.NoteRepository
+import fi.mielivihko.app.domain.SortOrder
+import fi.mielivihko.app.domain.UserPrefsRepository
 import fi.mielivihko.app.util.DateGroup
 import fi.mielivihko.app.util.DateGrouper
+import fi.mielivihko.app.util.NoteSorting
 import fi.mielivihko.app.util.Throwback
 import fi.mielivihko.app.util.pickThrowback
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +30,7 @@ data class HomeUiState(
     val activeTag: String? = null,
     val searchQuery: String = "",
     val searchResults: List<Note>? = null,
+    val sortOrder: SortOrder = SortOrder.UPDATED_NEWEST,
 )
 
 data class FeedSection(
@@ -41,6 +45,7 @@ sealed interface HomeEvent {
 
 class HomeViewModel(
     private val repo: NoteRepository,
+    private val userPrefsRepository: UserPrefsRepository,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -56,7 +61,8 @@ class HomeViewModel(
         _searchQuery,
         _activeTag,
         _throwbackDismissed,
-    ) { allActive, query, tag, throwbackDismissed ->
+        userPrefsRepository.observe(),
+    ) { allActive, query, tag, throwbackDismissed, prefs ->
         val q = query.trim().lowercase()
 
         val tagFiltered = if (tag != null) {
@@ -75,14 +81,20 @@ class HomeViewModel(
             null
         }
 
-        val visibleNotes = searchResults ?: tagFiltered
+        val unsortedVisible = searchResults ?: tagFiltered
+        val visibleNotes = NoteSorting.sort(unsortedVisible, prefs.sortOrder)
 
         val pinned = visibleNotes.filter { it.pinned }
             .sortedBy { it.pinnedOrder ?: Int.MAX_VALUE }
         val unpinned = visibleNotes.filterNot { it.pinned }
 
+        val groupingTimestamp: (Note) -> Long = when (prefs.sortOrder) {
+            SortOrder.CREATED_NEWEST, SortOrder.CREATED_OLDEST -> { note -> note.createdAt }
+            SortOrder.UPDATED_NEWEST -> { note -> note.updatedAt }
+        }
+
         val sections = unpinned
-            .groupBy { DateGrouper.groupOf(it.updatedAt) }
+            .groupBy { DateGrouper.groupOf(groupingTimestamp(it)) }
             .toSortedMap(compareBy { it.ordinal })
             .map { (group, notes) -> FeedSection(group, notes) }
 
@@ -98,6 +110,7 @@ class HomeViewModel(
             activeTag = tag,
             searchQuery = query,
             searchResults = searchResults,
+            sortOrder = prefs.sortOrder,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -148,5 +161,9 @@ class HomeViewModel(
 
     fun softDelete(id: String) {
         viewModelScope.launch { repo.softDelete(id) }
+    }
+
+    fun setSortOrder(order: SortOrder) {
+        viewModelScope.launch { userPrefsRepository.setSortOrder(order) }
     }
 }

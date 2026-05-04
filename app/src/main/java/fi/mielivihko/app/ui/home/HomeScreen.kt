@@ -78,7 +78,7 @@ import fi.mielivihko.app.util.DateGroup
 fun HomeScreen(
     onCaptureClick: () -> Unit,
     onChecklistOpen: (Note) -> Unit = {},
-    viewModel: HomeViewModel = appViewModel { HomeViewModel(it.noteRepository) },
+    viewModel: HomeViewModel = appViewModel { HomeViewModel(it.noteRepository, it.userPrefsRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
