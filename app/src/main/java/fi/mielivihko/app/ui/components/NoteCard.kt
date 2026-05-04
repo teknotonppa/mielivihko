@@ -38,6 +38,7 @@ import fi.mielivihko.app.domain.Note
 import fi.mielivihko.app.domain.NoteColor
 import fi.mielivihko.app.domain.NoteType
 import fi.mielivihko.app.ui.theme.MielivihkoColors
+import fi.mielivihko.app.util.RelativeTime
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -88,9 +89,28 @@ fun NoteCard(
                     Spacer(Modifier.height(8.dp))
                     TagRow(tags = note.tags, onTagClick = onTagClick)
                 }
+
+                DateLabel(note = note)
             }
         }
     }
+}
+
+@Composable
+private fun DateLabel(note: Note) {
+    val createdLabel = RelativeTime.format(note.createdAt)
+    val edited = note.updatedAt - note.createdAt > 60_000
+    val text = if (edited) {
+        val updatedLabel = RelativeTime.format(note.updatedAt)
+        "$createdLabel · muokattu $updatedLabel"
+    } else createdLabel
+
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
