@@ -1,19 +1,41 @@
 package fi.mielivihko.app.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.mielivihko.app.domain.NoteType
+import fi.mielivihko.app.domain.UserPreferences
 import fi.mielivihko.app.ui.capture.CaptureSheet
 import fi.mielivihko.app.ui.home.HomeScreen
 import fi.mielivihko.app.ui.home.HomeViewModel
 import fi.mielivihko.app.ui.listdetail.ListDetailScreen
+import fi.mielivihko.app.ui.theme.MielivihkoTheme
 
 @Composable
 fun MielivihkoApp() {
+    val container = LocalAppContainer.current
+    val prefs by container.userPrefsRepository.observe()
+        .collectAsStateWithLifecycle(initialValue = UserPreferences())
+
+    MielivihkoTheme(
+        themeMode = prefs.themeMode,
+        dynamicColor = prefs.dynamicColor,
+    ) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            MielivihkoAppContent()
+        }
+    }
+}
+
+@Composable
+private fun MielivihkoAppContent() {
     var showCapture by remember { mutableStateOf(false) }
     var openListNoteId by rememberSaveable { mutableStateOf<String?>(null) }
 
