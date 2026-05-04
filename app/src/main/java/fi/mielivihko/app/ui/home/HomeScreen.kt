@@ -338,7 +338,7 @@ private fun Feed(
             start = 16.dp,
             end = 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (throwback != null) {
             item(key = "throwback-${throwback.note.id}") {
