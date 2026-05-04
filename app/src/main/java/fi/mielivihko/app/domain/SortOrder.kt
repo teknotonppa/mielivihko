@@ -7,6 +7,6 @@ enum class SortOrder {
 
     companion object {
         fun fromString(name: String?): SortOrder =
-            values().firstOrNull { it.name == name } ?: UPDATED_NEWEST
+            entries.firstOrNull { it.name == name } ?: UPDATED_NEWEST
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fi.mielivihko.app.domain.SortOrder
@@ -12,7 +13,9 @@ import fi.mielivihko.app.domain.ThemeMode
 import fi.mielivihko.app.domain.UserPreferences
 import fi.mielivihko.app.domain.UserPrefsRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
@@ -28,19 +31,26 @@ class UserPrefsRepositoryImpl(private val context: Context) : UserPrefsRepositor
     }
 
     override fun observe(): Flow<UserPreferences> =
-        context.userPrefsDataStore.data.map { p ->
-            UserPreferences(
-                sortOrder = SortOrder.fromString(p[Keys.SORT_ORDER]),
-                themeMode = ThemeMode.fromString(p[Keys.THEME_MODE]),
-                dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
-                compactMode = p[Keys.COMPACT_MODE] ?: false,
-                coachmarkSeen = p[Keys.COACHMARK_SEEN] ?: false,
-                milestonesSeen = (p[Keys.MILESTONES_SEEN] ?: "")
-                    .split(",")
-                    .mapNotNull { it.trim().toIntOrNull() }
-                    .toSet(),
-            )
-        }
+        context.userPrefsDataStore.data
+            .catch { e ->
+                if (e is IOException) emit(emptyPreferences()) else throw e
+            }
+            .map { p ->
+                UserPreferences(
+                    sortOrder = SortOrder.fromString(p[Keys.SORT_ORDER]),
+                    themeMode = ThemeMode.fromString(p[Keys.THEME_MODE]),
+                    dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
+                    compactMode = p[Keys.COMPACT_MODE] ?: false,
+                    coachmarkSeen = p[Keys.COACHMARK_SEEN] ?: false,
+                    milestonesSeen = parseMilestones(p),
+                )
+            }
+
+    private fun parseMilestones(p: Preferences): Set<Int> =
+        (p[Keys.MILESTONES_SEEN] ?: "")
+            .split(",")
+            .mapNotNull { it.trim().toIntOrNull() }
+            .toSet()
 
     override suspend fun setSortOrder(order: SortOrder) {
         context.userPrefsDataStore.edit { it[Keys.SORT_ORDER] = order.name }
@@ -64,10 +74,7 @@ class UserPrefsRepositoryImpl(private val context: Context) : UserPrefsRepositor
 
     override suspend fun addMilestone(count: Int) {
         context.userPrefsDataStore.edit { p ->
-            val current = (p[Keys.MILESTONES_SEEN] ?: "")
-                .split(",")
-                .mapNotNull { it.trim().toIntOrNull() }
-                .toMutableSet()
+            val current = parseMilestones(p).toMutableSet()
             current.add(count)
             p[Keys.MILESTONES_SEEN] = current.sorted().joinToString(",")
         }

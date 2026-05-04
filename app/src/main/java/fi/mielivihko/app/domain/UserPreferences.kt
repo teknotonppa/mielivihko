@@ -14,6 +14,6 @@ enum class ThemeMode {
 
     companion object {
         fun fromString(name: String?): ThemeMode =
-            values().firstOrNull { it.name == name } ?: AUTO
+            entries.firstOrNull { it.name == name } ?: AUTO
     }
 }
