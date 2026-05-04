@@ -69,6 +69,8 @@ import fi.mielivihko.app.domain.Note
 import fi.mielivihko.app.domain.NoteType
 import fi.mielivihko.app.ui.appViewModel
 import fi.mielivihko.app.ui.components.BottomCaptureBar
+import fi.mielivihko.app.ui.components.CoachmarkOverlay
+import fi.mielivihko.app.ui.components.ConfettiOverlay
 import fi.mielivihko.app.ui.components.EmptyStateHero
 import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.ui.components.NoteCard
@@ -99,6 +101,7 @@ fun HomeScreen(
     val undoLabel = stringResource(R.string.snackbar_undo)
     var actionSheetNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var milestoneVisible by remember { mutableStateOf(false) }
 
     val onNoteClick: (Note) -> Unit = { note ->
         if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else editorNoteId = note.id
@@ -120,11 +123,15 @@ fun HomeScreen(
                     }
                 }
                 is HomeEvent.Pinned -> Unit
-                is HomeEvent.Milestone -> Unit
+                is HomeEvent.Milestone -> {
+                    milestoneVisible = true
+                    snackbarHostState.showSnackbar("🎉 ${event.count} muistiota tallessa!")
+                }
             }
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             HomeTopBar(
@@ -149,6 +156,7 @@ fun HomeScreen(
         bottomBar = {
             BottomCaptureBar(onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                viewModel.markCoachmarkSeen()
                 onCaptureClick()
             })
         },
@@ -203,6 +211,15 @@ fun HomeScreen(
                 onThrowbackDismiss = viewModel::dismissThrowback,
             )
         }
+    }
+        CoachmarkOverlay(
+            visible = state.isEmpty && !state.coachmarkSeen,
+            onDismiss = { viewModel.markCoachmarkSeen() },
+        )
+        ConfettiOverlay(
+            visible = milestoneVisible,
+            onFinished = { milestoneVisible = false },
+        )
     }
 
     actionSheetNoteId?.let { id ->
