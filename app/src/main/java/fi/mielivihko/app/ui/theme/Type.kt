@@ -31,6 +31,10 @@ val MielivihkoTypography = Typography(
         fontFamily = InterFamily, fontWeight = FontWeight.Medium,
         fontSize = 16.sp, lineHeight = 22.sp,
     ),
+    titleSmall = TextStyle(
+        fontFamily = InterFamily, fontWeight = FontWeight.Medium,
+        fontSize = 14.sp, lineHeight = 20.sp,
+    ),
     bodyLarge = TextStyle(
         fontFamily = InterFamily, fontWeight = FontWeight.Normal,
         fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.1.sp,
@@ -39,9 +43,17 @@ val MielivihkoTypography = Typography(
         fontFamily = InterFamily, fontWeight = FontWeight.Normal,
         fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp,
     ),
+    bodySmall = TextStyle(
+        fontFamily = InterFamily, fontWeight = FontWeight.Normal,
+        fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp,
+    ),
     labelLarge = TextStyle(
         fontFamily = InterFamily, fontWeight = FontWeight.Medium,
         fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = InterFamily, fontWeight = FontWeight.Medium,
+        fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.3.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = InterFamily, fontWeight = FontWeight.Medium,
