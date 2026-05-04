@@ -77,6 +77,7 @@ import fi.mielivihko.app.ui.components.BottomCaptureBar
 import fi.mielivihko.app.ui.components.EmptyStateHero
 import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.ui.components.NoteCard
+import fi.mielivihko.app.ui.components.SkeletonNoteCard
 import fi.mielivihko.app.ui.components.SwipeActions
 import fi.mielivihko.app.ui.components.ThrowbackCard
 import fi.mielivihko.app.ui.editor.NoteEditorSheet
@@ -168,6 +169,25 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            state.isInitialLoad -> {
+                var showSkeleton by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(120)
+                    showSkeleton = true
+                }
+                if (showSkeleton) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        repeat(4) { SkeletonNoteCard() }
+                    }
                 }
             }
             state.isEmpty -> EmptyStateHero(modifier = Modifier.padding(padding))
