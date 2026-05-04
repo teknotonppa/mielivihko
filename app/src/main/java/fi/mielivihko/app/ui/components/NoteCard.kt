@@ -53,6 +53,7 @@ import fi.mielivihko.app.util.RelativeTime
 fun NoteCard(
     note: Note,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onTagClick: ((String) -> Unit)? = null,
@@ -94,19 +95,19 @@ fun NoteCard(
 
             Column(
                 modifier = Modifier
-                    .padding(18.dp)
+                    .padding(if (compact) 12.dp else 18.dp)
                     .weight(1f),
             ) {
                 CardHeader(note = note)
 
                 when (note.type) {
-                    NoteType.TEXT -> TextNoteContent(note)
+                    NoteType.TEXT -> TextNoteContent(note, compact)
                     NoteType.CHECKLIST -> ChecklistNoteContent(note)
                 }
 
                 if (note.tags.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    TagRow(tags = note.tags, onTagClick = onTagClick)
+                    TagRow(tags = note.tags, compact = compact, onTagClick = onTagClick)
                 }
 
                 DateLabel(note = note)
@@ -171,11 +172,11 @@ private fun CardHeader(note: Note) {
 }
 
 @Composable
-private fun TextNoteContent(note: Note) {
+private fun TextNoteContent(note: Note, compact: Boolean) {
     Text(
         text = note.body,
         style = MaterialTheme.typography.bodyLarge,
-        maxLines = 6,
+        maxLines = if (compact) 4 else 6,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -264,13 +265,14 @@ private fun ChecklistNoteContent(note: Note) {
 @Composable
 private fun TagRow(
     tags: List<String>,
+    compact: Boolean,
     onTagClick: ((String) -> Unit)?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        tags.take(5).forEach { tag ->
+        tags.take(if (compact) 3 else 5).forEach { tag ->
             val tagModifier = if (onTagClick != null) {
                 Modifier
                     .background(

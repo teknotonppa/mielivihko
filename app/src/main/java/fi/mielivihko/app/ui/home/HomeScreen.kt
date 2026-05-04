@@ -197,6 +197,7 @@ fun HomeScreen(
                 throwback = state.throwback,
                 contentPadding = padding,
                 listState = listState,
+                compact = state.compactMode,
                 onArchive = viewModel::archive,
                 onTogglePin = viewModel::togglePin,
                 onNoteClick = onNoteClick,
@@ -371,6 +372,7 @@ private fun Feed(
     throwback: fi.mielivihko.app.util.Throwback?,
     contentPadding: PaddingValues,
     listState: LazyListState,
+    compact: Boolean,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
     onNoteClick: (Note) -> Unit,
@@ -389,7 +391,7 @@ private fun Feed(
             start = 16.dp,
             end = 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
         if (throwback != null) {
             item(key = "throwback-${throwback.note.id}") {
@@ -409,6 +411,7 @@ private fun Feed(
             items(items = pinned, key = { "pin-${it.id}" }) { note ->
                 NoteRow(
                     note = note,
+                    compact = compact,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
                     onNoteClick = onNoteClick,
@@ -425,6 +428,7 @@ private fun Feed(
             items(items = section.notes, key = { it.id }) { note ->
                 NoteRow(
                     note = note,
+                    compact = compact,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
                     onNoteClick = onNoteClick,
@@ -455,6 +459,7 @@ private fun FeedHeader(text: String) {
 @Composable
 private fun NoteRow(
     note: Note,
+    compact: Boolean,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
     onNoteClick: (Note) -> Unit,
@@ -468,6 +473,7 @@ private fun NoteRow(
     ) {
         NoteCard(
             note = note,
+            compact = compact,
             onClick = { onNoteClick(note) },
             onLongClick = { onLongClick(note) },
             onTagClick = onTagClick,

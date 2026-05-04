@@ -32,6 +32,7 @@ data class HomeUiState(
     val searchResults: List<Note>? = null,
     val sortOrder: SortOrder = SortOrder.UPDATED_NEWEST,
     val isInitialLoad: Boolean = true,
+    val compactMode: Boolean = false,
 )
 
 data class FeedSection(
@@ -113,6 +114,7 @@ class HomeViewModel(
             searchResults = searchResults,
             sortOrder = prefs.sortOrder,
             isInitialLoad = false,
+            compactMode = prefs.compactMode,
         )
     }.stateIn(
         scope = viewModelScope,
