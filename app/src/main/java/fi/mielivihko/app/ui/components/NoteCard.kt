@@ -9,11 +9,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,39 +77,48 @@ fun NoteCard(
             } else it
         }
 
+    val containerColor = cardContainerColor(note.color, isDark)
+
     Card(
         modifier = cardModifier.scale(scale),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            ColorEdge(color = note.color)
+        Column(
+            modifier = Modifier
+                .padding(if (compact) 12.dp else 18.dp)
+                .fillMaxWidth(),
+        ) {
+            CardHeader(note = note)
 
-            Column(
-                modifier = Modifier
-                    .padding(if (compact) 12.dp else 18.dp)
-                    .weight(1f),
-            ) {
-                CardHeader(note = note)
-
-                when (note.type) {
-                    NoteType.TEXT -> TextNoteContent(note, compact)
-                    NoteType.CHECKLIST -> ChecklistNoteContent(note)
-                }
-
-                if (note.tags.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    TagRow(tags = note.tags, compact = compact, onTagClick = onTagClick)
-                }
-
-                DateLabel(note = note)
+            when (note.type) {
+                NoteType.TEXT -> TextNoteContent(note, compact)
+                NoteType.CHECKLIST -> ChecklistNoteContent(note)
             }
+
+            if (note.tags.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                TagRow(tags = note.tags, compact = compact, onTagClick = onTagClick)
+            }
+
+            DateLabel(note = note)
         }
+    }
+}
+
+@Composable
+private fun cardContainerColor(noteColor: NoteColor, isDark: Boolean): androidx.compose.ui.graphics.Color {
+    return when (noteColor) {
+        NoteColor.NONE -> MaterialTheme.colorScheme.surface
+        NoteColor.PEACH -> if (isDark) MielivihkoColors.NoteColorPeachDark else MielivihkoColors.NoteColorPeach
+        NoteColor.SAGE -> if (isDark) MielivihkoColors.NoteColorSageDark else MielivihkoColors.NoteColorSage
+        NoteColor.SKY -> if (isDark) MielivihkoColors.NoteColorSkyDark else MielivihkoColors.NoteColorSky
+        NoteColor.OFFWHITE -> if (isDark) MielivihkoColors.NoteColorOffWhiteDark else MielivihkoColors.NoteColorOffWhite
     }
 }
 
@@ -131,19 +137,6 @@ private fun DateLabel(note: Note) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-@Composable
-private fun ColorEdge(color: NoteColor) {
-    val edgeColor = colorOf(color)
-    if (edgeColor != null) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(edgeColor),
-        )
-    }
 }
 
 @Composable
@@ -297,12 +290,4 @@ private fun TagRow(
             )
         }
     }
-}
-
-private fun colorOf(c: NoteColor): Color? = when (c) {
-    NoteColor.NONE -> null
-    NoteColor.PEACH -> MielivihkoColors.NoteColorPeach
-    NoteColor.SAGE -> MielivihkoColors.NoteColorSage
-    NoteColor.SKY -> MielivihkoColors.NoteColorSky
-    NoteColor.OFFWHITE -> MielivihkoColors.NoteColorOffWhite
 }

@@ -33,4 +33,10 @@ object MielivihkoColors {
     val NoteColorSage = Color(0xFFD0DEC9)
     val NoteColorSky = Color(0xFFC9D9E8)
     val NoteColorOffWhite = Color(0xFFF1EEE6)
+
+    // Dark-mode variants of note colors — derived to keep text readable on SurfaceDark
+    val NoteColorPeachDark = Color(0xFF3D2C20)
+    val NoteColorSageDark = Color(0xFF263429)
+    val NoteColorSkyDark = Color(0xFF202E3D)
+    val NoteColorOffWhiteDark = Color(0xFF2D2C28)
 }
