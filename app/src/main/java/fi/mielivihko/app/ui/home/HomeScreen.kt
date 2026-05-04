@@ -34,6 +34,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +77,7 @@ import fi.mielivihko.app.ui.components.EmptyStateHero
 import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.ui.components.NoteCard
 import fi.mielivihko.app.ui.components.SkeletonNoteCard
+import fi.mielivihko.app.ui.components.SortBottomSheet
 import fi.mielivihko.app.ui.components.SwipeActions
 import fi.mielivihko.app.ui.components.ThrowbackCard
 import fi.mielivihko.app.ui.editor.NoteEditorSheet
@@ -87,6 +90,7 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     onCaptureClick: () -> Unit,
     onChecklistOpen: (Note) -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     viewModel: HomeViewModel = appViewModel { HomeViewModel(it.noteRepository, it.userPrefsRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,6 +105,7 @@ fun HomeScreen(
     val undoLabel = stringResource(R.string.snackbar_undo)
     var actionSheetNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var sortSheetOpen by remember { mutableStateOf(false) }
     // Plain remember (not rememberSaveable): if the device rotates mid-confetti, the
     // 1.2s animation won't replay — that's fine, snackbar already shown the milestone.
     var milestoneVisible by remember { mutableStateOf(false) }
@@ -142,6 +147,8 @@ fun HomeScreen(
                     activeTag = state.activeTag,
                     onClearTag = { viewModel.setActiveTag(null) },
                     isScrolled = isScrolled,
+                    onSortClick = { sortSheetOpen = true },
+                    onSettingsClick = onSettingsClick,
                 )
             },
             contentWindowInsets = WindowInsets.systemBars,
@@ -254,6 +261,17 @@ fun HomeScreen(
             onDismiss = { editorNoteId = null },
         )
     }
+
+    if (sortSheetOpen) {
+        SortBottomSheet(
+            current = state.sortOrder,
+            onSelect = { order ->
+                viewModel.setSortOrder(order)
+                sortSheetOpen = false
+            },
+            onDismiss = { sortSheetOpen = false },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -264,6 +282,8 @@ private fun HomeTopBar(
     activeTag: String?,
     onClearTag: () -> Unit,
     isScrolled: Boolean,
+    onSortClick: () -> Unit,
+    onSettingsClick: () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
     val topBarBg = if (isScrolled) {
@@ -327,6 +347,29 @@ private fun HomeTopBar(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+            }
+            Spacer(Modifier.size(4.dp))
+            IconButton(
+                onClick = onSortClick,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapVert,
+                    contentDescription = "Järjestys",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(
+                onClick = onSettingsClick,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Asetukset",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
 

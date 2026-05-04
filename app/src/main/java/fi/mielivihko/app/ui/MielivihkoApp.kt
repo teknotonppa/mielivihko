@@ -16,6 +16,7 @@ import fi.mielivihko.app.ui.capture.CaptureSheet
 import fi.mielivihko.app.ui.home.HomeScreen
 import fi.mielivihko.app.ui.home.HomeViewModel
 import fi.mielivihko.app.ui.listdetail.ListDetailScreen
+import fi.mielivihko.app.ui.settings.SettingsScreen
 import fi.mielivihko.app.ui.theme.MielivihkoTheme
 
 @Composable
@@ -38,6 +39,7 @@ fun MielivihkoApp() {
 private fun MielivihkoAppContent() {
     var showCapture by remember { mutableStateOf(false) }
     var openListNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     val homeViewModel: HomeViewModel = appViewModel {
         HomeViewModel(it.noteRepository, it.userPrefsRepository)
@@ -50,6 +52,7 @@ private fun MielivihkoAppContent() {
                 openListNoteId = note.id
             }
         },
+        onSettingsClick = { showSettings = true },
         viewModel = homeViewModel,
     )
 
@@ -66,5 +69,9 @@ private fun MielivihkoAppContent() {
             noteId = openId,
             onDismiss = { openListNoteId = null },
         )
+    }
+
+    if (showSettings) {
+        SettingsScreen(onBack = { showSettings = false })
     }
 }
