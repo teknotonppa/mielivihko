@@ -1,9 +1,6 @@
 package fi.mielivihko.app.ui.home
 
 import android.content.Intent
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -58,8 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,6 +78,7 @@ import fi.mielivihko.app.ui.components.ThrowbackCard
 import fi.mielivihko.app.ui.editor.NoteEditorSheet
 import fi.mielivihko.app.ui.theme.MielivihkoColors
 import fi.mielivihko.app.util.DateGroup
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -174,7 +170,7 @@ fun HomeScreen(
             state.isInitialLoad -> {
                 var showSkeleton by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(120)
+                    delay(120)
                     showSkeleton = true
                 }
                 if (showSkeleton) {
@@ -251,22 +247,13 @@ private fun HomeTopBar(
 ) {
     val isDark = isSystemInDarkTheme()
     val topBarBg = if (isScrolled) {
-        if (isDark) MielivihkoColors.SurfaceContainerHighDark else MielivihkoColors.SurfaceContainerHighLight
+        if (isDark) MielivihkoColors.ScrimBlurDark else MielivihkoColors.ScrimBlurLight
     } else MaterialTheme.colorScheme.background
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(topBarBg)
-            .let { mod ->
-                if (isScrolled && Build.VERSION.SDK_INT >= 31) {
-                    mod.graphicsLayer {
-                        renderEffect = RenderEffect
-                            .createBlurEffect(8f, 8f, Shader.TileMode.CLAMP)
-                            .asComposeRenderEffect()
-                    }
-                } else mod
-            }
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
