@@ -23,6 +23,7 @@ data class ChecklistItem(
     val text: String,
     val checked: Boolean = false,
     val order: Int = 0,
+    val parentId: String? = null,
 )
 
 enum class NoteColor { NONE, PEACH, SAGE, SKY, OFFWHITE }

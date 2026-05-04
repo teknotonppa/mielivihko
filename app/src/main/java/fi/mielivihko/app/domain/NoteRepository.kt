@@ -14,6 +14,7 @@ interface NoteRepository {
     suspend fun update(note: Note)
     suspend fun renameList(id: String, newTitle: String)
     suspend fun addItem(noteId: String, text: String): ChecklistItem
+    suspend fun addSubItem(noteId: String, parentItemId: String, text: String): ChecklistItem
     suspend fun toggleItem(noteId: String, itemId: String)
     suspend fun updateItemText(noteId: String, itemId: String, text: String)
     suspend fun deleteItem(noteId: String, itemId: String)

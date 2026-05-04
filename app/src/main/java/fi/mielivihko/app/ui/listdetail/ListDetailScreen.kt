@@ -1,20 +1,19 @@
 package fi.mielivihko.app.ui.listdetail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -25,11 +24,13 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,13 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.mielivihko.app.R
 import fi.mielivihko.app.domain.ChecklistItem
 import fi.mielivihko.app.ui.appViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListDetailScreen(
     noteId: String,
@@ -64,34 +64,27 @@ fun ListDetailScreen(
     viewModel: ListDetailViewModel = appViewModel { ListDetailViewModel(it.noteRepository, noteId) },
 ) {
     val note by viewModel.note.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false,
-        ),
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxHeight(),
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            note?.let {
-                ListDetailContent(
-                    title = it.body,
-                    items = it.checklistItems,
-                    onRename = viewModel::renameTitle,
-                    onAdd = viewModel::addItem,
-                    onToggle = viewModel::toggleItem,
-                    onUpdateItemText = viewModel::updateItemText,
-                    onDeleteItem = viewModel::deleteItem,
-                    onClose = onDismiss,
-                )
-            } ?: Box(modifier = Modifier.fillMaxSize())
-        }
+        note?.let {
+            ListDetailContent(
+                title = it.body,
+                items = it.checklistItems,
+                onRename = viewModel::renameTitle,
+                onAdd = viewModel::addItem,
+                onAddSub = viewModel::addSubItem,
+                onToggle = viewModel::toggleItem,
+                onUpdateItemText = viewModel::updateItemText,
+                onDeleteItem = viewModel::deleteItem,
+                onClose = onDismiss,
+            )
+        } ?: Box(modifier = Modifier.fillMaxSize())
     }
 
     BackHandler(enabled = true) { onDismiss() }
@@ -103,6 +96,7 @@ private fun ListDetailContent(
     items: List<ChecklistItem>,
     onRename: (String) -> Unit,
     onAdd: (String) -> Unit,
+    onAddSub: (String, String) -> Unit,
     onToggle: (String) -> Unit,
     onUpdateItemText: (String, String) -> Unit,
     onDeleteItem: (String) -> Unit,
@@ -110,8 +104,14 @@ private fun ListDetailContent(
 ) {
     var titleDraft by rememberSaveable(title) { mutableStateOf(title) }
     var newItemDraft by rememberSaveable { mutableStateOf("") }
+    var addingSubFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var subItemDraft by rememberSaveable { mutableStateOf("") }
     val newItemFocus = remember { FocusRequester() }
+    val subItemFocus = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    val topLevelItems = items.filter { it.parentId == null }.sortedBy { it.order }
+    val childrenByParent = items.filter { it.parentId != null }.groupBy { it.parentId!! }
 
     Column(
         modifier = Modifier
@@ -166,13 +166,105 @@ private fun ListDetailContent(
                 .padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(items = items, key = { it.id }) { item ->
-                ChecklistRow(
-                    item = item,
-                    onToggle = { onToggle(item.id) },
-                    onTextChange = { newText -> onUpdateItemText(item.id, newText) },
-                    onDelete = { onDeleteItem(item.id) },
-                )
+            topLevelItems.forEach { parent ->
+                val children = childrenByParent[parent.id]?.sortedBy { it.order } ?: emptyList()
+                item(key = parent.id) {
+                    ChecklistRow(
+                        item = parent,
+                        childrenCount = children.size,
+                        childrenChecked = children.count { it.checked },
+                        onToggle = { onToggle(parent.id) },
+                        onTextChange = { newText -> onUpdateItemText(parent.id, newText) },
+                        onDelete = { onDeleteItem(parent.id) },
+                        onLongPress = {
+                            addingSubFor = parent.id
+                            subItemDraft = ""
+                        },
+                        indent = false,
+                    )
+                }
+
+                items(items = children, key = { it.id }) { child ->
+                    ChecklistRow(
+                        item = child,
+                        childrenCount = 0,
+                        childrenChecked = 0,
+                        onToggle = { onToggle(child.id) },
+                        onTextChange = { newText -> onUpdateItemText(child.id, newText) },
+                        onDelete = { onDeleteItem(child.id) },
+                        onLongPress = { /* no nested sub-items */ },
+                        indent = true,
+                    )
+                }
+
+                if (addingSubFor == parent.id) {
+                    item(key = "sub-input-${parent.id}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 32.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckBoxOutlineBlank,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .padding(end = 12.dp),
+                            )
+                            BasicTextField(
+                                value = subItemDraft,
+                                onValueChange = { subItemDraft = it },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(subItemFocus),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                ),
+                                singleLine = true,
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        if (subItemDraft.isNotBlank()) {
+                                            onAddSub(parent.id, subItemDraft)
+                                            subItemDraft = ""
+                                            subItemFocus.requestFocus()
+                                            keyboardController?.show()
+                                        } else {
+                                            addingSubFor = null
+                                        }
+                                    },
+                                ),
+                                decorationBox = { inner ->
+                                    if (subItemDraft.isEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.list_detail_add_sub_placeholder),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    inner()
+                                },
+                            )
+                            IconButton(
+                                onClick = {
+                                    addingSubFor = null
+                                    subItemDraft = ""
+                                },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.list_detail_delete),
+                                    tint = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -226,20 +318,34 @@ private fun ListDetailContent(
         }
     }
 
-    LaunchedEffect(items.size) {
-        if (items.isEmpty()) {
+    LaunchedEffect(addingSubFor) {
+        if (addingSubFor != null) {
+            kotlinx.coroutines.delay(80)
+            subItemFocus.requestFocus()
+            keyboardController?.show()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120)
+        if (addingSubFor == null) {
             newItemFocus.requestFocus()
             keyboardController?.show()
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ChecklistRow(
     item: ChecklistItem,
+    childrenCount: Int,
+    childrenChecked: Int,
     onToggle: () -> Unit,
     onTextChange: (String) -> Unit,
     onDelete: () -> Unit,
+    onLongPress: () -> Unit,
+    indent: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
     var draft by rememberSaveable(item.id) { mutableStateOf(item.text) }
@@ -247,6 +353,14 @@ private fun ChecklistRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(start = if (indent) 32.dp else 0.dp)
+            .combinedClickable(
+                onClick = {},
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                },
+            )
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -269,7 +383,7 @@ private fun ChecklistRow(
                 } else {
                     MaterialTheme.colorScheme.outline
                 },
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(if (indent) 20.dp else 22.dp),
             )
         }
 
@@ -294,6 +408,15 @@ private fun ChecklistRow(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { /* commit on focus loss */ }),
         )
+
+        if (childrenCount > 0) {
+            Text(
+                text = "$childrenChecked / $childrenCount",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
 
         IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
             Icon(

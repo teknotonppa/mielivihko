@@ -50,6 +50,7 @@
     <string name="capture_list_add_item">Lisää rivi</string>
     <string name="list_item_count_format">%1$d / %2$d</string>
     <string name="list_detail_add_placeholder">Lisää rivi</string>
+    <string name="list_detail_add_sub_placeholder">Lisää alarivi</string>
     <string name="list_detail_delete">Poista rivi</string>
     <string name="cta_back">Takaisin</string>
 </resources>

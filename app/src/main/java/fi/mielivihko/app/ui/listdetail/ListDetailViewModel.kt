@@ -32,6 +32,12 @@ class ListDetailViewModel(
         viewModelScope.launch { repo.addItem(noteId, cleaned) }
     }
 
+    fun addSubItem(parentItemId: String, text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        viewModelScope.launch { repo.addSubItem(noteId, parentItemId, cleaned) }
+    }
+
     fun toggleItem(itemId: String) {
         viewModelScope.launch { repo.toggleItem(noteId, itemId) }
     }

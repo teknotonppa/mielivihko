@@ -135,6 +135,29 @@ class NoteRepositoryImpl(
         return newItem
     }
 
+    override suspend fun addSubItem(noteId: String, parentItemId: String, text: String): ChecklistItem {
+        val cleaned = text.trim()
+        val newItem = ChecklistItem(
+            id = UUID.randomUUID().toString(),
+            text = cleaned,
+            checked = false,
+            parentId = parentItemId,
+        )
+        val now = System.currentTimeMillis()
+        mutate { list ->
+            list.map { note ->
+                if (note.id == noteId && note.type == NoteType.CHECKLIST) {
+                    val nextOrder = (note.checklistItems.maxOfOrNull { it.order } ?: -1) + 1
+                    note.copy(
+                        checklistItems = note.checklistItems + newItem.copy(order = nextOrder),
+                        updatedAt = now,
+                    )
+                } else note
+            }
+        }
+        return newItem
+    }
+
     override suspend fun toggleItem(noteId: String, itemId: String) {
         val now = System.currentTimeMillis()
         mutate { list ->
@@ -265,6 +288,7 @@ class NoteRepositoryImpl(
                 io.put("text", item.text)
                 io.put("checked", item.checked)
                 io.put("order", item.order)
+                io.put("parentId", item.parentId ?: JSONObject.NULL)
                 itemsArr.put(io)
             }
             o.put("checklistItems", itemsArr)
@@ -301,6 +325,7 @@ class NoteRepositoryImpl(
                             text = io.getString("text"),
                             checked = io.getBoolean("checked"),
                             order = io.optInt("order", idx),
+                            parentId = if (io.isNull("parentId")) null else io.optString("parentId").takeIf { it.isNotEmpty() },
                         )
                     }.sortedBy { it.order },
                 )
