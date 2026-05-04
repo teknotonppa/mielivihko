@@ -1,6 +1,9 @@
 package fi.mielivihko.app.ui.home
 
 import android.content.Intent
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -8,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +28,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,6 +80,7 @@ import fi.mielivihko.app.ui.components.NoteCard
 import fi.mielivihko.app.ui.components.SwipeActions
 import fi.mielivihko.app.ui.components.ThrowbackCard
 import fi.mielivihko.app.ui.editor.NoteEditorSheet
+import fi.mielivihko.app.ui.theme.MielivihkoColors
 import fi.mielivihko.app.util.DateGroup
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,6 +94,9 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val isScrolled = listState.firstVisibleItemScrollOffset > 4 ||
+        listState.firstVisibleItemIndex > 0
 
     val archivedLabel = stringResource(R.string.snackbar_archived)
     val undoLabel = stringResource(R.string.snackbar_undo)
@@ -122,6 +134,7 @@ fun HomeScreen(
                 onSearchChange = viewModel::setSearchQuery,
                 activeTag = state.activeTag,
                 onClearTag = { viewModel.setActiveTag(null) },
+                isScrolled = isScrolled,
             )
         },
         contentWindowInsets = WindowInsets.systemBars,
@@ -163,6 +176,7 @@ fun HomeScreen(
                 sections = state.sections,
                 throwback = state.throwback,
                 contentPadding = padding,
+                listState = listState,
                 onArchive = viewModel::archive,
                 onTogglePin = viewModel::togglePin,
                 onNoteClick = onNoteClick,
@@ -212,11 +226,26 @@ private fun HomeTopBar(
     onSearchChange: (String) -> Unit,
     activeTag: String?,
     onClearTag: () -> Unit,
+    isScrolled: Boolean,
 ) {
+    val isDark = isSystemInDarkTheme()
+    val topBarBg = if (isScrolled) {
+        if (isDark) MielivihkoColors.SurfaceContainerHighDark else MielivihkoColors.SurfaceContainerHighLight
+    } else MaterialTheme.colorScheme.background
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(topBarBg)
+            .let { mod ->
+                if (isScrolled && Build.VERSION.SDK_INT >= 31) {
+                    mod.graphicsLayer {
+                        renderEffect = RenderEffect
+                            .createBlurEffect(8f, 8f, Shader.TileMode.CLAMP)
+                            .asComposeRenderEffect()
+                    }
+                } else mod
+            }
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -321,6 +350,7 @@ private fun Feed(
     sections: List<FeedSection>,
     throwback: fi.mielivihko.app.util.Throwback?,
     contentPadding: PaddingValues,
+    listState: LazyListState,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
     onNoteClick: (Note) -> Unit,
@@ -329,6 +359,7 @@ private fun Feed(
     onThrowbackDismiss: () -> Unit,
 ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .imePadding(),
