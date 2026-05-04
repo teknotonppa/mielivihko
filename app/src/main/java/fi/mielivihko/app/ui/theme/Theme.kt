@@ -59,12 +59,19 @@ fun MielivihkoTheme(
         else -> LightScheme
     }
 
-    // Säilytetään amber-aksentti silloinkin kun käyttäjä valitsee Material You:n,
-    // jotta brändi (FAB, pin-ikoni) ei katoa.
+    // Säilytetään amber-aksentti JA brändin pintavärit silloinkin kun käyttäjä valitsee
+    // Material You:n. Material You vaikuttaa vain secondary/tertiary-väreihin, joita
+    // ei käytetä missään näkyvässä UI-elementissä.
     val colors = baseColors.copy(
         primary = MC.Accent,
         onPrimary = MC.OnAccent,
         primaryContainer = MC.AccentSoft,
+        background = if (darkTheme) MC.BackgroundDark else MC.BackgroundLight,
+        onBackground = if (darkTheme) MC.OnBackgroundDark else MC.OnBackgroundLight,
+        surface = if (darkTheme) MC.SurfaceDark else MC.SurfaceLight,
+        onSurface = if (darkTheme) MC.OnBackgroundDark else MC.OnBackgroundLight,
+        surfaceVariant = if (darkTheme) MC.SurfaceDark else MC.SurfaceLight,
+        onSurfaceVariant = if (darkTheme) MC.OnSurfaceVariantDark else MC.OnSurfaceVariantLight,
     )
 
     val view = LocalView.current

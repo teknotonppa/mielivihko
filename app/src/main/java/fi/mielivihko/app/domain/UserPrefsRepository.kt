@@ -9,5 +9,5 @@ interface UserPrefsRepository {
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setCompactMode(enabled: Boolean)
     suspend fun markCoachmarkSeen()
-    suspend fun addMilestone(count: Int)
+    suspend fun addMilestone(count: Int): Boolean
 }

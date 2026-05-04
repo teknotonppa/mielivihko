@@ -101,6 +101,8 @@ fun HomeScreen(
     val undoLabel = stringResource(R.string.snackbar_undo)
     var actionSheetNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Plain remember (not rememberSaveable): if the device rotates mid-confetti, the
+    // 1.2s animation won't replay — that's fine, snackbar already shown the milestone.
     var milestoneVisible by remember { mutableStateOf(false) }
 
     val onNoteClick: (Note) -> Unit = { note ->
@@ -132,86 +134,86 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
-        topBar = {
-            HomeTopBar(
-                searchQuery = state.searchQuery,
-                onSearchChange = viewModel::setSearchQuery,
-                activeTag = state.activeTag,
-                onClearTag = { viewModel.setActiveTag(null) },
-                isScrolled = isScrolled,
-            )
-        },
-        contentWindowInsets = WindowInsets.systemBars,
-        snackbarHost = {
-            SnackbarHost(snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    actionColor = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        Scaffold(
+            topBar = {
+                HomeTopBar(
+                    searchQuery = state.searchQuery,
+                    onSearchChange = viewModel::setSearchQuery,
+                    activeTag = state.activeTag,
+                    onClearTag = { viewModel.setActiveTag(null) },
+                    isScrolled = isScrolled,
                 )
-            }
-        },
-        bottomBar = {
-            BottomCaptureBar(onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                viewModel.markCoachmarkSeen()
-                onCaptureClick()
-            })
-        },
-    ) { padding ->
-        when {
-            state.searchResults != null && state.searchResults!!.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.search_no_results),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            },
+            contentWindowInsets = WindowInsets.systemBars,
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        actionColor = MaterialTheme.colorScheme.primary,
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     )
                 }
-            }
-            state.isInitialLoad -> {
-                var showSkeleton by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    delay(120)
-                    showSkeleton = true
-                }
-                if (showSkeleton) {
-                    Column(
+            },
+            bottomBar = {
+                BottomCaptureBar(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.markCoachmarkSeen()
+                    onCaptureClick()
+                })
+            },
+        ) { padding ->
+            when {
+                state.searchResults != null && state.searchResults!!.isEmpty() -> {
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(padding)
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(padding),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Spacer(Modifier.height(8.dp))
-                        repeat(4) { SkeletonNoteCard() }
+                        Text(
+                            text = stringResource(R.string.search_no_results),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
+                state.isInitialLoad -> {
+                    var showSkeleton by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(120)
+                        showSkeleton = true
+                    }
+                    if (showSkeleton) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding)
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            repeat(4) { SkeletonNoteCard() }
+                        }
+                    }
+                }
+                state.isEmpty -> EmptyStateHero(modifier = Modifier.padding(padding))
+                else -> Feed(
+                    pinned = state.pinned,
+                    sections = state.sections,
+                    throwback = state.throwback,
+                    contentPadding = padding,
+                    listState = listState,
+                    compact = state.compactMode,
+                    onArchive = viewModel::archive,
+                    onTogglePin = viewModel::togglePin,
+                    onNoteClick = onNoteClick,
+                    onLongClick = onLongClickNote,
+                    onTagClick = { tag -> viewModel.setActiveTag(tag) },
+                    onThrowbackDismiss = viewModel::dismissThrowback,
+                )
             }
-            state.isEmpty -> EmptyStateHero(modifier = Modifier.padding(padding))
-            else -> Feed(
-                pinned = state.pinned,
-                sections = state.sections,
-                throwback = state.throwback,
-                contentPadding = padding,
-                listState = listState,
-                compact = state.compactMode,
-                onArchive = viewModel::archive,
-                onTogglePin = viewModel::togglePin,
-                onNoteClick = onNoteClick,
-                onLongClick = onLongClickNote,
-                onTagClick = { tag -> viewModel.setActiveTag(tag) },
-                onThrowbackDismiss = viewModel::dismissThrowback,
-            )
         }
-    }
         CoachmarkOverlay(
             visible = state.isEmpty && !state.coachmarkSeen,
             onDismiss = { viewModel.markCoachmarkSeen() },

@@ -178,10 +178,11 @@ class HomeViewModel(
     fun checkMilestone() {
         viewModelScope.launch {
             val activeCount = repo.observeActive().first().size
-            val seen = userPrefsRepository.observe().first().milestonesSeen
-            if (activeCount in MILESTONES && activeCount !in seen) {
-                userPrefsRepository.addMilestone(activeCount)
-                _events.send(HomeEvent.Milestone(activeCount))
+            if (activeCount in MILESTONES) {
+                val newlyAdded = userPrefsRepository.addMilestone(activeCount)
+                if (newlyAdded) {
+                    _events.send(HomeEvent.Milestone(activeCount))
+                }
             }
         }
     }

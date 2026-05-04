@@ -72,11 +72,16 @@ class UserPrefsRepositoryImpl(private val context: Context) : UserPrefsRepositor
         context.userPrefsDataStore.edit { it[Keys.COACHMARK_SEEN] = true }
     }
 
-    override suspend fun addMilestone(count: Int) {
+    override suspend fun addMilestone(count: Int): Boolean {
+        var added = false
         context.userPrefsDataStore.edit { p ->
-            val current = parseMilestones(p).toMutableSet()
-            current.add(count)
-            p[Keys.MILESTONES_SEEN] = current.sorted().joinToString(",")
+            val current = parseMilestones(p)
+            if (count !in current) {
+                val updated = current + count
+                p[Keys.MILESTONES_SEEN] = updated.sorted().joinToString(",")
+                added = true
+            }
         }
+        return added
     }
 }

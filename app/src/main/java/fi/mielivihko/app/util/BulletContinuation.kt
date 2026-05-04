@@ -40,9 +40,9 @@ object BulletContinuation {
             val rest = match.groupValues[2]
             if (rest.isEmpty()) {
                 // Empty bullet -> remove the prefix and the newline (exit list mode)
-                return removeEmptyBullet(newText, cursor, precedingLineStart, new)
+                return removeEmptyBullet(newText, cursor, precedingLineStart)
             }
-            return insertPrefix(newText, cursor, "$symbol ", new)
+            return insertPrefix(newText, cursor, "$symbol ")
         }
 
         // Check numbered
@@ -50,35 +50,24 @@ object BulletContinuation {
             val num = match.groupValues[1].toIntOrNull() ?: return new
             val rest = match.groupValues[2]
             if (rest.isEmpty()) {
-                return removeEmptyBullet(newText, cursor, precedingLineStart, new)
+                return removeEmptyBullet(newText, cursor, precedingLineStart)
             }
-            return insertPrefix(newText, cursor, "${num + 1}. ", new)
+            return insertPrefix(newText, cursor, "${num + 1}. ")
         }
 
         return new
     }
 
-    private fun insertPrefix(
-        text: String,
-        cursor: Int,
-        prefix: String,
-        original: TextFieldValue,
-    ): TextFieldValue {
+    private fun insertPrefix(text: String, cursor: Int, prefix: String): TextFieldValue {
         val newText = text.substring(0, cursor) + prefix + text.substring(cursor)
         val newCursor = cursor + prefix.length
         return TextFieldValue(text = newText, selection = TextRange(newCursor))
     }
 
-    private fun removeEmptyBullet(
-        text: String,
-        cursor: Int,
-        precedingLineStart: Int,
-        original: TextFieldValue,
-    ): TextFieldValue {
+    private fun removeEmptyBullet(text: String, cursor: Int, precedingLineStart: Int): TextFieldValue {
         // text currently has ...\n at cursor; remove the prefix line + newline
         // i.e. text up to precedingLineStart, then text from cursor onward
         val newText = text.substring(0, precedingLineStart) + text.substring(cursor)
-        val newCursor = precedingLineStart
-        return TextFieldValue(text = newText, selection = TextRange(newCursor))
+        return TextFieldValue(text = newText, selection = TextRange(precedingLineStart))
     }
 }

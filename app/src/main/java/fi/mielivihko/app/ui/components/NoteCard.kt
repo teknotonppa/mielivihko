@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,7 +113,7 @@ fun NoteCard(
 }
 
 @Composable
-private fun cardContainerColor(noteColor: NoteColor, isDark: Boolean): androidx.compose.ui.graphics.Color {
+private fun cardContainerColor(noteColor: NoteColor, isDark: Boolean): Color {
     return when (noteColor) {
         NoteColor.NONE -> MaterialTheme.colorScheme.surface
         NoteColor.PEACH -> if (isDark) MielivihkoColors.NoteColorPeachDark else MielivihkoColors.NoteColorPeach
