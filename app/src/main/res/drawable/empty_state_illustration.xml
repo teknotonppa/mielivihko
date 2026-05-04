@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+
+    <!-- Notebook outline -->
+    <path
+        android:strokeColor="#E8A33D"
+        android:strokeWidth="2.5"
+        android:fillColor="#00000000"
+        android:pathData="M50,40 L130,40 L130,140 L50,140 Z" />
+
+    <!-- Spiral binding -->
+    <path
+        android:strokeColor="#E8A33D"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:pathData="M48,52 L52,52 M48,68 L52,68 M48,84 L52,84 M48,100 L52,100 M48,116 L52,116 M48,128 L52,128" />
+
+    <!-- Lines on notebook -->
+    <path
+        android:strokeColor="#E8A33D"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.4"
+        android:fillColor="#00000000"
+        android:pathData="M62,62 L120,62 M62,76 L120,76 M62,90 L100,90" />
+
+    <!-- Pencil -->
+    <path
+        android:fillColor="#E8A33D"
+        android:pathData="M132,55 L142,65 L122,85 L112,75 Z" />
+    <path
+        android:fillColor="#1A1A1B"
+        android:pathData="M142,65 L146,69 L126,89 L122,85 Z" />
+    <path
+        android:fillColor="#FAFAF7"
+        android:strokeColor="#E8A33D"
+        android:strokeWidth="1"
+        android:pathData="M112,75 L122,85 L120,87 L116,87 L112,83 L112,79 Z" />
+
+    <!-- Idea bubble -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E8A33D"
+        android:strokeWidth="2"
+        android:pathData="M90,30 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 z" />
+    <path
+        android:fillColor="#E8A33D"
+        android:pathData="M90,28 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 z" />
+    <path
+        android:fillColor="#E8A33D"
+        android:pathData="M88,40 L92,40 L92,42 L88,42 Z" />
+
+</vector>

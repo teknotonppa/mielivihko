@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Mielivihko" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.Mielivihko.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0F0F11</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Mielivihko</item>
+    </style>
+</resources>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mielivihko</string>
+
+    <string name="cta_write">Kirjoita</string>
+    <string name="cta_close">Sulje</string>
+
+    <string name="empty_title">Tyhjä mieli on hyvä mieli.</string>
+    <string name="empty_subtitle">Heitä silti ajatus tänne kun se tulee.</string>
+
+    <string name="search_hint">Hae muistioista</string>
+
+    <string name="capture_placeholder">Mitä mielessä?</string>
+
+    <string name="group_today">Tänään</string>
+    <string name="group_yesterday">Eilen</string>
+    <string name="group_this_week">Tämä viikko</string>
+    <string name="group_earlier">Aiemmat</string>
+
+    <string name="snackbar_archived">Arkistoitu</string>
+    <string name="snackbar_undo">Kumoa</string>
+
+    <string name="capture_mode_text">Vapaa teksti</string>
+    <string name="capture_mode_list">Lista</string>
+
+    <string name="action_pin">Kiinnitä</string>
+    <string name="action_unpin">Poista kiinnitys</string>
+    <string name="action_color">Väri</string>
+    <string name="action_share">Jaa</string>
+    <string name="action_delete">Poista</string>
+    <string name="action_archive">Arkistoi</string>
+
+    <string name="color_none">Ei väriä</string>
+    <string name="color_peach">Persikka</string>
+    <string name="color_sage">Salvia</string>
+    <string name="color_sky">Taivas</string>
+    <string name="color_offwhite">Luonnonvalkoinen</string>
+
+    <string name="search_placeholder">Hae muistioista</string>
+    <string name="search_no_results">Ei tuloksia</string>
+    <string name="filter_clear">Tyhjennä</string>
+
+    <string name="pinned_section">Kiinnitetyt</string>
+    <string name="throwback_year_ago">Vuosi sitten kirjoitit…</string>
+    <string name="throwback_month_ago">Kuukausi sitten kirjoitit…</string>
+    <string name="throwback_dismiss">Sulje</string>
+
+    <string name="empty_hero_tagline">Tipauta ajatus tähän ennen kuin se häviää.</string>
+    <string name="capture_list_title_placeholder">Listan nimi (esim. Kauppalista)</string>
+    <string name="capture_list_add_item">Lisää rivi</string>
+    <string name="list_item_count_format">%1$d / %2$d</string>
+    <string name="list_detail_add_placeholder">Lisää rivi</string>
+    <string name="list_detail_delete">Poista rivi</string>
+    <string name="cta_back">Takaisin</string>
+</resources>
