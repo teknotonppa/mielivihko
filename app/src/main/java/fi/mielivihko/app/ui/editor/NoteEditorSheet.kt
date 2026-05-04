@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import fi.mielivihko.app.ui.appViewModel
+import fi.mielivihko.app.util.BulletContinuation
 import fi.mielivihko.app.util.RelativeTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -156,8 +157,9 @@ private fun EditorContent(
             BasicTextField(
                 value = fieldValue,
                 onValueChange = { newValue ->
-                    fieldValue = newValue
-                    if (newValue.text != state.body) onBodyChange(newValue.text)
+                    val adjusted = BulletContinuation.apply(fieldValue, newValue)
+                    fieldValue = adjusted
+                    if (adjusted.text != state.body) onBodyChange(adjusted.text)
                 },
                 modifier = Modifier.fillMaxSize().focusRequester(focusRequester),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),

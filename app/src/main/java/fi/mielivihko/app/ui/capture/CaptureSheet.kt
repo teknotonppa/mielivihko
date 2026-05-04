@@ -47,11 +47,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fi.mielivihko.app.R
 import fi.mielivihko.app.ui.appViewModel
+import fi.mielivihko.app.util.BulletContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -235,6 +238,9 @@ private fun TextModeBody(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(text = body, selection = TextRange(body.length)))
+    }
 
     LaunchedEffect(Unit) {
         delay(120)
@@ -250,8 +256,12 @@ private fun TextModeBody(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         BasicTextField(
-            value = body,
-            onValueChange = onBodyChange,
+            value = fieldValue,
+            onValueChange = { newValue ->
+                val adjusted = BulletContinuation.apply(fieldValue, newValue)
+                fieldValue = adjusted
+                if (adjusted.text != body) onBodyChange(adjusted.text)
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .focusRequester(focusRequester),
@@ -262,7 +272,7 @@ private fun TextModeBody(
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { inner ->
-                if (body.isEmpty()) {
+                if (fieldValue.text.isEmpty()) {
                     Text(
                         text = stringResource(R.string.capture_placeholder),
                         style = MaterialTheme.typography.bodyLarge,
