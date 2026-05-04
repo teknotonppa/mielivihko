@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,11 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import fi.mielivihko.app.domain.Note
 import fi.mielivihko.app.ui.appViewModel
+import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.util.BulletContinuation
 import fi.mielivihko.app.util.RelativeTime
 import kotlinx.coroutines.delay
@@ -55,7 +59,9 @@ fun NoteEditorSheet(
     val state by viewModel.state.collectAsState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var pendingDelete by rememberSaveable { mutableStateOf(false) }
+    var actionSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(noteId) { viewModel.load(noteId) }
 
@@ -92,6 +98,38 @@ fun NoteEditorSheet(
         )
     }
 
+    if (actionSheetOpen) {
+        state.original?.let { original ->
+            NoteActionSheet(
+                note = original,
+                onDismiss = { actionSheetOpen = false },
+                onTogglePin = { scope.launch { viewModel.togglePin() } },
+                onColorPick = { color -> scope.launch { viewModel.setColor(color) } },
+                onShare = {
+                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, formatForShare(original, state.body))
+                    }
+                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Jaa muistio"))
+                },
+                onArchive = {
+                    scope.launch {
+                        viewModel.archiveCurrent()
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
+                onDelete = {
+                    scope.launch {
+                        viewModel.softDeleteCurrent()
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
+            )
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = handleClose,
         sheetState = sheetState,
@@ -102,6 +140,7 @@ fun NoteEditorSheet(
             state = state,
             onBodyChange = viewModel::onBodyChange,
             onClose = handleClose,
+            onMoreActions = { actionSheetOpen = true },
         )
     }
 }
@@ -111,6 +150,7 @@ private fun EditorContent(
     state: NoteEditorUiState,
     onBodyChange: (String) -> Unit,
     onClose: () -> Unit,
+    onMoreActions: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -148,8 +188,11 @@ private fun EditorContent(
                     text = if (edited) "$createdLabel · muokattu ${RelativeTime.format(original.updatedAt)}" else createdLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 12.dp),
+                    modifier = Modifier.padding(end = 4.dp),
                 )
+                IconButton(onClick = onMoreActions) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Toiminnot")
+                }
             }
         }
 
@@ -168,3 +211,14 @@ private fun EditorContent(
         }
     }
 }
+
+private fun formatForShare(note: Note, currentBody: String): String = buildString {
+    if (currentBody.isNotBlank()) appendLine(currentBody)
+    if (note.checklistItems.isNotEmpty()) {
+        if (currentBody.isNotBlank()) appendLine()
+        note.checklistItems.forEach { item ->
+            val mark = if (item.checked) "[x]" else "[ ]"
+            appendLine("$mark ${item.text}")
+        }
+    }
+}.trimEnd()

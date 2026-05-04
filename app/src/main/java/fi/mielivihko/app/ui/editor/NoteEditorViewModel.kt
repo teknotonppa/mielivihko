@@ -3,6 +3,7 @@ package fi.mielivihko.app.ui.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fi.mielivihko.app.domain.Note
+import fi.mielivihko.app.domain.NoteColor
 import fi.mielivihko.app.domain.NoteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,26 @@ class NoteEditorViewModel(
     suspend fun confirmDelete() {
         val id = _state.value.original?.id ?: return
         repo.softDelete(id)
+    }
+
+    suspend fun togglePin() {
+        val original = _state.value.original ?: return
+        repo.togglePin(original.id)
+    }
+
+    suspend fun setColor(color: NoteColor) {
+        val original = _state.value.original ?: return
+        repo.setColor(original.id, color)
+    }
+
+    suspend fun archiveCurrent() {
+        val original = _state.value.original ?: return
+        repo.archive(original.id)
+    }
+
+    suspend fun softDeleteCurrent() {
+        val original = _state.value.original ?: return
+        repo.softDelete(original.id)
     }
 }
 

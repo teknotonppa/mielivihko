@@ -30,8 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fi.mielivihko.app.R
 import fi.mielivihko.app.domain.SortOrder
 import fi.mielivihko.app.domain.ThemeMode
 import fi.mielivihko.app.ui.appViewModel
@@ -54,7 +56,7 @@ fun SettingsScreen(
                 title = { Text("Asetukset") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Takaisin")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cta_back))
                     }
                 },
             )
