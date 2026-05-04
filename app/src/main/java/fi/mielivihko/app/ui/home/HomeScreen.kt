@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,12 +88,13 @@ fun HomeScreen(
 
     val archivedLabel = stringResource(R.string.snackbar_archived)
     val undoLabel = stringResource(R.string.snackbar_undo)
-    var actionSheetNote by remember { mutableStateOf<Note?>(null) }
-    var editorNoteId by remember { mutableStateOf<String?>(null) }
+    var actionSheetNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val onNoteClick: (Note) -> Unit = { note ->
         if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else editorNoteId = note.id
     }
+    val onLongClickNote: (Note) -> Unit = { note -> actionSheetNoteId = note.id }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -164,29 +166,35 @@ fun HomeScreen(
                 onArchive = viewModel::archive,
                 onTogglePin = viewModel::togglePin,
                 onNoteClick = onNoteClick,
-                onLongClick = { note -> actionSheetNote = note },
+                onLongClick = onLongClickNote,
                 onTagClick = { tag -> viewModel.setActiveTag(tag) },
                 onThrowbackDismiss = viewModel::dismissThrowback,
             )
         }
     }
 
-    actionSheetNote?.let { note ->
-        NoteActionSheet(
-            note = note,
-            onDismiss = { actionSheetNote = null },
-            onTogglePin = { viewModel.togglePin(note.id) },
-            onColorPick = { color -> viewModel.setColor(note.id, color) },
-            onShare = {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, formatForShare(note))
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Jaa muistio"))
-            },
-            onArchive = { viewModel.archive(note.id) },
-            onDelete = { viewModel.softDelete(note.id) },
-        )
+    actionSheetNoteId?.let { id ->
+        val note = (state.pinned + state.sections.flatMap { it.notes }).firstOrNull { it.id == id }
+        if (note != null) {
+            NoteActionSheet(
+                note = note,
+                onDismiss = { actionSheetNoteId = null },
+                onTogglePin = { viewModel.togglePin(note.id) },
+                onColorPick = { color -> viewModel.setColor(note.id, color) },
+                onShare = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, formatForShare(note))
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Jaa muistio"))
+                },
+                onArchive = { viewModel.archive(note.id) },
+                onDelete = { viewModel.softDelete(note.id) },
+            )
+        } else {
+            // Note no longer in list (deleted/archived) — clear sheet
+            actionSheetNoteId = null
+        }
     }
 
     editorNoteId?.let { id ->

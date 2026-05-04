@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -53,7 +54,7 @@ fun NoteEditorSheet(
     val state by viewModel.state.collectAsState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var pendingDelete by remember { mutableStateOf(false) }
+    var pendingDelete by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(noteId) { viewModel.load(noteId) }
 
@@ -116,12 +117,6 @@ private fun EditorContent(
     // Local TextFieldValue mirrors VM body but lets us seed selection (cursor at end).
     var fieldValue by remember(state.isLoaded) {
         mutableStateOf(TextFieldValue(text = state.body, selection = TextRange(state.body.length)))
-    }
-    // Keep in sync if VM state.body diverges (e.g. reload).
-    LaunchedEffect(state.body) {
-        if (fieldValue.text != state.body) {
-            fieldValue = fieldValue.copy(text = state.body)
-        }
     }
 
     LaunchedEffect(state.isLoaded) {

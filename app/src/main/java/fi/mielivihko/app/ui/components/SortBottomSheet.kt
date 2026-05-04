@@ -36,9 +36,14 @@ fun SortBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp),
             )
-            SortOption("Viimeksi muokattu", SortOrder.UPDATED_NEWEST, current, onSelect)
-            SortOption("Uusin ensin (luotu)", SortOrder.CREATED_NEWEST, current, onSelect)
-            SortOption("Vanhin ensin (luotu)", SortOrder.CREATED_OLDEST, current, onSelect)
+            SortOrder.entries.forEach { order ->
+                val label = when (order) {
+                    SortOrder.UPDATED_NEWEST -> "Viimeksi muokattu"
+                    SortOrder.CREATED_NEWEST -> "Uusin ensin (luotu)"
+                    SortOrder.CREATED_OLDEST -> "Vanhin ensin (luotu)"
+                }
+                SortOption(label, order, current, onSelect)
+            }
             Spacer(Modifier.height(12.dp))
         }
     }
