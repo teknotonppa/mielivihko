@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ data class HomeUiState(
     val sortOrder: SortOrder = SortOrder.UPDATED_NEWEST,
     val isInitialLoad: Boolean = true,
     val compactMode: Boolean = false,
+    val coachmarkSeen: Boolean = false,
 )
 
 data class FeedSection(
@@ -43,6 +45,7 @@ data class FeedSection(
 sealed interface HomeEvent {
     data class Archived(val id: String) : HomeEvent
     data class Pinned(val id: String, val isPinned: Boolean) : HomeEvent
+    data class Milestone(val count: Int) : HomeEvent
 }
 
 class HomeViewModel(
@@ -115,6 +118,7 @@ class HomeViewModel(
             sortOrder = prefs.sortOrder,
             isInitialLoad = false,
             compactMode = prefs.compactMode,
+            coachmarkSeen = prefs.coachmarkSeen,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -169,5 +173,24 @@ class HomeViewModel(
 
     fun setSortOrder(order: SortOrder) {
         viewModelScope.launch { userPrefsRepository.setSortOrder(order) }
+    }
+
+    fun checkMilestone() {
+        viewModelScope.launch {
+            val activeCount = repo.observeActive().first().size
+            val seen = userPrefsRepository.observe().first().milestonesSeen
+            if (activeCount in MILESTONES && activeCount !in seen) {
+                userPrefsRepository.addMilestone(activeCount)
+                _events.send(HomeEvent.Milestone(activeCount))
+            }
+        }
+    }
+
+    fun markCoachmarkSeen() {
+        viewModelScope.launch { userPrefsRepository.markCoachmarkSeen() }
+    }
+
+    private companion object {
+        val MILESTONES = setOf(1, 10, 50, 100, 500)
     }
 }

@@ -120,6 +120,7 @@ fun HomeScreen(
                     }
                 }
                 is HomeEvent.Pinned -> Unit
+                is HomeEvent.Milestone -> Unit
             }
         }
     }
