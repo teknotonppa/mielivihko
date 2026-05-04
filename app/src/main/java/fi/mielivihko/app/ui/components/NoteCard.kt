@@ -1,8 +1,13 @@
 package fi.mielivihko.app.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +30,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
@@ -49,11 +58,22 @@ fun NoteCard(
     onLongClick: (() -> Unit)? = null,
     onTagClick: ((String) -> Unit)? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = tween(durationMillis = if (pressed) 80 else 120),
+        label = "card-scale",
+    )
+    val isDark = isSystemInDarkTheme()
+
     val cardModifier = modifier
         .fillMaxWidth()
         .let {
             if (onClick != null || onLongClick != null) {
                 it.combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
                 )
@@ -61,21 +81,21 @@ fun NoteCard(
         }
 
     Card(
-        modifier = cardModifier,
-        shape = RoundedCornerShape(16.dp),
+        modifier = cardModifier.scale(scale),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             ColorEdge(color = note.color)
 
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
+                    .padding(18.dp)
                     .weight(1f),
             ) {
                 CardHeader(note = note)
