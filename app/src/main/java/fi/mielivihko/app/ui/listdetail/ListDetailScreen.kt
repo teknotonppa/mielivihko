@@ -1,6 +1,7 @@
 package fi.mielivihko.app.ui.listdetail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,6 +108,7 @@ private fun ListDetailContent(
     var newItemDraft by rememberSaveable { mutableStateOf("") }
     var addingSubFor by rememberSaveable { mutableStateOf<String?>(null) }
     var subItemDraft by rememberSaveable { mutableStateOf("") }
+    var editingRowId by rememberSaveable { mutableStateOf<String?>(null) }
     val newItemFocus = remember { FocusRequester() }
     val subItemFocus = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -171,6 +174,9 @@ private fun ListDetailContent(
                 item(key = parent.id) {
                     ChecklistRow(
                         item = parent,
+                        isEditing = editingRowId == parent.id,
+                        onStartEdit = { editingRowId = parent.id },
+                        onFinishEdit = { editingRowId = null },
                         childrenCount = children.size,
                         childrenChecked = children.count { it.checked },
                         onToggle = { onToggle(parent.id) },
@@ -187,6 +193,9 @@ private fun ListDetailContent(
                 items(items = children, key = { it.id }) { child ->
                     ChecklistRow(
                         item = child,
+                        isEditing = editingRowId == child.id,
+                        onStartEdit = { editingRowId = child.id },
+                        onFinishEdit = { editingRowId = null },
                         childrenCount = 0,
                         childrenChecked = 0,
                         onToggle = { onToggle(child.id) },
@@ -339,6 +348,9 @@ private fun ListDetailContent(
 @Composable
 private fun ChecklistRow(
     item: ChecklistItem,
+    isEditing: Boolean,
+    onStartEdit: () -> Unit,
+    onFinishEdit: () -> Unit,
     childrenCount: Int,
     childrenChecked: Int,
     onToggle: () -> Unit,
@@ -387,27 +399,45 @@ private fun ChecklistRow(
             )
         }
 
-        BasicTextField(
-            value = draft,
-            onValueChange = {
-                draft = it
-                onTextChange(it)
-            },
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 4.dp),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                color = if (item.checked) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onBackground
+        if (isEditing) {
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            BasicTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it
+                    onTextChange(it)
                 },
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { /* commit on focus loss */ }),
-        )
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+                    .focusRequester(focusRequester),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                    color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onFinishEdit() }),
+            )
+        } else {
+            Text(
+                text = item.text.ifEmpty { " " },
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                    color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggle()
+                    }
+                    .padding(vertical = 4.dp),
+            )
+        }
 
         if (childrenCount > 0) {
             Text(
@@ -418,11 +448,25 @@ private fun ChecklistRow(
             )
         }
 
+        if (!isEditing) {
+            IconButton(
+                onClick = onStartEdit,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Muokkaa",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
         IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.list_detail_delete),
-                tint = MaterialTheme.colorScheme.outline,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }

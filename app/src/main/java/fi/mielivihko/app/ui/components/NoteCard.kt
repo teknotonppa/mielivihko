@@ -80,6 +80,12 @@ fun NoteCard(
 
     val containerColor = cardContainerColor(note.color, isDark)
 
+    val borderStroke = if (note.type == NoteType.CHECKLIST) {
+        BorderStroke(1.5.dp, MielivihkoColors.Accent)
+    } else if (isDark) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    } else null
+
     Card(
         modifier = cardModifier.scale(scale),
         shape = RoundedCornerShape(18.dp),
@@ -87,7 +93,7 @@ fun NoteCard(
             containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        border = borderStroke,
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
     ) {
         Column(
