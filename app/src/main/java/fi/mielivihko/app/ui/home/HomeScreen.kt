@@ -105,7 +105,7 @@ fun HomeScreen(
     val undoLabel = stringResource(R.string.snackbar_undo)
     var actionSheetNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var sortSheetOpen by remember { mutableStateOf(false) }
+    var sortSheetOpen by rememberSaveable { mutableStateOf(false) }
     // Plain remember (not rememberSaveable): if the device rotates mid-confetti, the
     // 1.2s animation won't replay — that's fine, snackbar already shown the milestone.
     var milestoneVisible by remember { mutableStateOf(false) }
