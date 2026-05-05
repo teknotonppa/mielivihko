@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,7 +74,7 @@ fun CaptureSheet(
     viewModel: CaptureViewModel = appViewModel { CaptureViewModel(it.noteRepository) },
 ) {
     var mode by rememberSaveable { mutableStateOf(CaptureMode.TEXT) }
-    var body by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("• ") }
     var listTitle by rememberSaveable { mutableStateOf("") }
     val listItems = remember { mutableStateListOf<String>() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -82,9 +83,14 @@ fun CaptureSheet(
 
     val saveAndDismiss: () -> Unit = {
         when (mode) {
-            CaptureMode.TEXT -> if (body.isNotBlank()) {
-                viewModel.saveText(body)
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            CaptureMode.TEXT -> {
+                val meaningful = body.lines().any { line ->
+                    line.trim().removePrefix("•").removePrefix("-").removePrefix("*").trim().isNotEmpty()
+                }
+                if (meaningful) {
+                    viewModel.saveText(body)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
             }
             CaptureMode.LIST -> if (listTitle.isNotBlank() || listItems.isNotEmpty()) {
                 viewModel.saveList(listTitle, listItems.toList())
@@ -307,6 +313,7 @@ private fun TextModeBody(
                 ),
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorationBox = { inner ->
                 if (fieldValue.text.isEmpty()) {
                     Text(
@@ -361,7 +368,10 @@ private fun ListModeBody(
             ),
             singleLine = true,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Next,
+                capitalization = KeyboardCapitalization.Sentences,
+            ),
             keyboardActions = KeyboardActions(
                 onNext = {
                     titleConfirmed = true
@@ -429,7 +439,10 @@ private fun ListModeBody(
                 ),
                 singleLine = true,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Done,
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 keyboardActions = KeyboardActions(
                     onDone = {
                         if (draftItem.isNotBlank()) {
