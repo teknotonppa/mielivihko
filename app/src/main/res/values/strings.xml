@@ -58,4 +58,15 @@
     <string name="list_detail_add_sub_placeholder">Lisää alarivi</string>
     <string name="list_detail_delete">Poista rivi</string>
     <string name="cta_back">Takaisin</string>
+    <string name="cta_cancel">Peruuta</string>
+    <string name="cta_delete_permanent">Poista pysyvästi</string>
+
+    <string name="archive_title">Arkisto</string>
+    <string name="archive_subtitle">Arkistoidut muistiot</string>
+    <string name="archive_empty">Ei arkistoituja muistioita.</string>
+    <string name="archive_restore">Palauta</string>
+    <string name="archive_delete">Poista</string>
+    <string name="archive_archived_at">Arkistoitu %1$s</string>
+    <string name="archive_delete_confirm_title">Poista pysyvästi?</string>
+    <string name="archive_delete_confirm_body">Tätä muistiota ei voi enää palauttaa.</string>
 </resources>

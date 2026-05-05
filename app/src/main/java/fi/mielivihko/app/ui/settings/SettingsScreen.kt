@@ -42,6 +42,7 @@ import fi.mielivihko.app.ui.appViewModel
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onArchiveClick: () -> Unit,
     viewModel: SettingsViewModel = appViewModel { SettingsViewModel(it.userPrefsRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -89,6 +90,12 @@ fun SettingsScreen(
                 headlineContent = { Text("Järjestys") },
                 supportingContent = { Text(sortLabel(state.sortOrder)) },
                 modifier = Modifier.clickable { sortPickerOpen = true },
+            )
+            HorizontalDivider()
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.archive_title)) },
+                supportingContent = { Text(stringResource(R.string.archive_subtitle)) },
+                modifier = Modifier.clickable(onClick = onArchiveClick),
             )
             HorizontalDivider()
             Spacer(Modifier.weight(1f))
