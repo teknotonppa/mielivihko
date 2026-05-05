@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val pinned: List<Note> = emptyList(),
     val sections: List<FeedSection> = emptyList(),
+    val doneSection: List<Note> = emptyList(),
     val throwback: Throwback? = null,
     val isEmpty: Boolean = true,
     val activeTag: String? = null,
@@ -41,6 +42,42 @@ data class FeedSection(
     val group: DateGroup,
     val notes: List<Note>,
 )
+
+data class HomeFeed(
+    val pinned: List<Note>,
+    val sections: List<FeedSection>,
+    val doneSection: List<Note>,
+)
+
+object HomeFeedBuilder {
+    fun build(visibleNotes: List<Note>, sortOrder: SortOrder): HomeFeed {
+        val sortedAll = NoteSorting.sort(visibleNotes, sortOrder)
+        val openNotes = sortedAll.filterNot { it.done }
+        val doneNotes = sortedAll.filter { it.done }
+
+        val pinned = openNotes.filter { it.pinned }
+            .sortedBy { it.pinnedOrder ?: Int.MAX_VALUE }
+        val unpinned = openNotes.filterNot { it.pinned }
+
+        val groupingTimestamp: (Note) -> Long = when (sortOrder) {
+            SortOrder.CREATED_NEWEST, SortOrder.CREATED_OLDEST -> { n -> n.createdAt }
+            SortOrder.UPDATED_NEWEST -> { n -> n.updatedAt }
+        }
+
+        val sections = unpinned
+            .groupBy { DateGrouper.groupOf(groupingTimestamp(it)) }
+            .toSortedMap(compareBy { it.ordinal })
+            .map { (group, notes) -> FeedSection(group, notes) }
+
+        val doneSorted = doneNotes.sortedByDescending { it.doneAt ?: 0L }
+
+        return HomeFeed(
+            pinned = pinned,
+            sections = sections,
+            doneSection = doneSorted,
+        )
+    }
+}
 
 sealed interface HomeEvent {
     data class Archived(val id: String) : HomeEvent
@@ -86,30 +123,17 @@ class HomeViewModel(
             null
         }
 
-        val unsortedVisible = searchResults ?: tagFiltered
-        val visibleNotes = NoteSorting.sort(unsortedVisible, prefs.sortOrder)
-
-        val pinned = visibleNotes.filter { it.pinned }
-            .sortedBy { it.pinnedOrder ?: Int.MAX_VALUE }
-        val unpinned = visibleNotes.filterNot { it.pinned }
-
-        val groupingTimestamp: (Note) -> Long = when (prefs.sortOrder) {
-            SortOrder.CREATED_NEWEST, SortOrder.CREATED_OLDEST -> { note -> note.createdAt }
-            SortOrder.UPDATED_NEWEST -> { note -> note.updatedAt }
-        }
-
-        val sections = unpinned
-            .groupBy { DateGrouper.groupOf(groupingTimestamp(it)) }
-            .toSortedMap(compareBy { it.ordinal })
-            .map { (group, notes) -> FeedSection(group, notes) }
+        val visibleNotes = searchResults ?: tagFiltered
+        val feed = HomeFeedBuilder.build(visibleNotes, prefs.sortOrder)
 
         val throwback = if (!throwbackDismissed && q.isEmpty() && tag == null) {
             pickThrowback(allActive)
         } else null
 
         HomeUiState(
-            pinned = pinned,
-            sections = sections,
+            pinned = feed.pinned,
+            sections = feed.sections,
+            doneSection = feed.doneSection,
             throwback = throwback,
             isEmpty = visibleNotes.isEmpty(),
             activeTag = tag,
@@ -165,6 +189,10 @@ class HomeViewModel(
 
     fun setColor(id: String, color: NoteColor) {
         viewModelScope.launch { repo.setColor(id, color) }
+    }
+
+    fun setDone(id: String, done: Boolean) {
+        viewModelScope.launch { repo.setDone(id, done) }
     }
 
     fun softDelete(id: String) {
