@@ -17,12 +17,18 @@ val LocalAppContainer = compositionLocalOf<AppContainer> {
 fun appContainer(): AppContainer = LocalAppContainer.current
 
 @Composable
-inline fun <reified VM : ViewModel> appViewModel(crossinline create: (AppContainer) -> VM): VM {
+inline fun <reified VM : ViewModel> appViewModel(
+    key: String? = null,
+    crossinline create: (AppContainer) -> VM,
+): VM {
     val container = appContainer()
-    return viewModel(factory = object : ViewModelProvider.Factory {
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            @Suppress("UNCHECKED_CAST")
-            return create(container) as T
-        }
-    })
+    return viewModel(
+        key = key,
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return create(container) as T
+            }
+        },
+    )
 }

@@ -68,7 +68,9 @@ import fi.mielivihko.app.ui.appViewModel
 fun ListDetailScreen(
     noteId: String,
     onDismiss: () -> Unit,
-    viewModel: ListDetailViewModel = appViewModel { ListDetailViewModel(it.noteRepository, noteId) },
+    viewModel: ListDetailViewModel = appViewModel(key = "list-$noteId") {
+        ListDetailViewModel(it.noteRepository, noteId)
+    },
 ) {
     val note by viewModel.note.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
