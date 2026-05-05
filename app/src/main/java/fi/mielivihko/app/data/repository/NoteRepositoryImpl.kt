@@ -93,12 +93,14 @@ class NoteRepositoryImpl(
     }
 
     override suspend fun update(note: Note) {
+        val now = System.currentTimeMillis()
         val updated = note.copy(
-            updatedAt = System.currentTimeMillis(),
+            updatedAt = now,
             derivedTitle = if (note.type == NoteType.CHECKLIST) note.body else deriveTitle(note.body),
             tags = tagParser.parse(note.body),
         )
-        mutate { list -> list.map { if (it.id == updated.id) updated else it } }
+        val recomputed = recomputeListDone(updated, now)
+        mutate { list -> list.map { if (it.id == recomputed.id) recomputed else it } }
     }
 
     override suspend fun renameList(id: String, newTitle: String) {

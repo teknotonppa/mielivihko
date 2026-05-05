@@ -31,6 +31,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,20 +82,35 @@ fun CaptureSheet(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    val saveAndDismiss: () -> Unit = {
+    val saveCurrent: () -> Boolean = {
         when (mode) {
             CaptureMode.TEXT -> if (body.isNotBlank()) {
                 viewModel.saveText(body)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
+                true
+            } else false
             CaptureMode.LIST -> if (listTitle.isNotBlank() || listItems.isNotEmpty()) {
                 viewModel.saveList(listTitle, listItems.toList())
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
+                true
+            } else false
         }
+    }
+
+    val saveAndDismiss: () -> Unit = {
+        saveCurrent()
         scope.launch {
             sheetState.hide()
             onDismiss()
+        }
+    }
+
+    val saveAndContinue: () -> Unit = {
+        if (saveCurrent()) {
+            // Reset capture state for the next entry, stay in sheet.
+            body = ""
+            listTitle = ""
+            listItems.clear()
         }
     }
 
@@ -131,6 +147,7 @@ fun CaptureSheet(
             },
             onCancel = cancelAndDismiss,
             onSave = saveAndDismiss,
+            onAddAnother = saveAndContinue,
         )
     }
 }
@@ -147,6 +164,7 @@ private fun CaptureContent(
     onAddItem: (String) -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    onAddAnother: () -> Unit,
 ) {
     val dateLabel = remember {
         SimpleDateFormat("d.M.yyyy HH:mm", Locale.getDefault()).format(Date())
@@ -163,6 +181,7 @@ private fun CaptureContent(
             onModeChange = onModeChange,
             dateLabel = dateLabel,
             onCancel = onCancel,
+            onSave = onSave,
         )
 
         Box(
@@ -184,12 +203,12 @@ private fun CaptureContent(
             }
         }
 
-        CaptureFooter(onSave = onSave)
+        CaptureFooter(onAddAnother = onAddAnother)
     }
 }
 
 @Composable
-private fun CaptureFooter(onSave: () -> Unit) {
+private fun CaptureFooter(onAddAnother: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -198,11 +217,11 @@ private fun CaptureFooter(onSave: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Button(
-            onClick = onSave,
+            onClick = onAddAnother,
             modifier = Modifier.height(48.dp),
         ) {
             Text(
-                text = stringResource(R.string.cta_save),
+                text = stringResource(R.string.cta_add_another),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -216,6 +235,7 @@ private fun CaptureHeader(
     onModeChange: (CaptureMode) -> Unit,
     dateLabel: String,
     onCancel: () -> Unit,
+    onSave: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -240,8 +260,16 @@ private fun CaptureHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 12.dp),
+                modifier = Modifier.padding(end = 8.dp),
             )
+
+            TextButton(onClick = onSave) {
+                Text(
+                    text = stringResource(R.string.cta_save),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
 
         ModeSegmented(

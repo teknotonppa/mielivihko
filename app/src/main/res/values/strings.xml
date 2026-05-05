@@ -6,6 +6,7 @@
     <string name="cta_close">Sulje</string>
     <string name="cta_save">Valmis</string>
     <string name="cta_discard">Hylkää</string>
+    <string name="cta_add_another">Lisää uusi</string>
 
     <string name="empty_title">Tyhjä mieli on hyvä mieli.</string>
     <string name="empty_subtitle">Heitä silti ajatus tänne kun se tulee.</string>

@@ -236,7 +236,8 @@ fun HomeScreen(
     }
 
     actionSheetNoteId?.let { id ->
-        val note = (state.pinned + state.sections.flatMap { it.notes }).firstOrNull { it.id == id }
+        val note = (state.pinned + state.sections.flatMap { it.notes } + state.doneSection)
+            .firstOrNull { it.id == id }
         if (note != null) {
             NoteActionSheet(
                 note = note,

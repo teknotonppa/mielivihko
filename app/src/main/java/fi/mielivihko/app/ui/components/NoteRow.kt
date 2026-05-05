@@ -105,7 +105,6 @@ private fun ColorStripe(color: NoteColor, isDark: Boolean) {
         modifier = Modifier
             .width(3.dp)
             .fillMaxHeight()
-            .height(56.dp)
             .background(stripeColor(color, isDark)),
     )
 }

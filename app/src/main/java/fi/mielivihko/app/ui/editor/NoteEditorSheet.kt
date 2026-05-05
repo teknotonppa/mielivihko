@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,6 @@ import fi.mielivihko.app.ui.appViewModel
 import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.util.BulletContinuation
 import fi.mielivihko.app.util.RelativeTime
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -160,22 +158,14 @@ private fun EditorContent(
     onMoreActions: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     // Local TextFieldValue mirrors VM body but lets us seed selection (cursor at end).
     var fieldValue by remember(state.isLoaded) {
         mutableStateOf(TextFieldValue(text = state.body, selection = TextRange(state.body.length)))
     }
 
-    LaunchedEffect(state.isLoaded) {
-        if (state.isLoaded) {
-            delay(100)
-            runCatching {
-                focusRequester.requestFocus()
-                keyboardController?.show()
-            }
-        }
-    }
+    // Note: deliberately do NOT auto-focus here — the user wants to read first
+    // and only raise the IME when they tap the body text.
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 8.dp),
