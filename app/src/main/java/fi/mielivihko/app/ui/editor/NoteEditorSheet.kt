@@ -105,6 +105,13 @@ fun NoteEditorSheet(
                 onDismiss = { actionSheetOpen = false },
                 onTogglePin = { scope.launch { viewModel.togglePin() } },
                 onColorPick = { color -> scope.launch { viewModel.setColor(color) } },
+                onSetDone = { newDone ->
+                    scope.launch {
+                        viewModel.setDone(newDone)
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
                 onShare = {
                     val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"

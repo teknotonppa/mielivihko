@@ -65,6 +65,11 @@ class NoteEditorViewModel(
         repo.setColor(original.id, color)
     }
 
+    suspend fun setDone(done: Boolean) {
+        val original = _state.value.original ?: return
+        repo.setDone(original.id, done)
+    }
+
     suspend fun archiveCurrent() {
         val original = _state.value.original ?: return
         repo.archive(original.id)

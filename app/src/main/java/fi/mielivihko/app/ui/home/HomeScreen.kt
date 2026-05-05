@@ -243,6 +243,7 @@ fun HomeScreen(
                 onDismiss = { actionSheetNoteId = null },
                 onTogglePin = { viewModel.togglePin(note.id) },
                 onColorPick = { color -> viewModel.setColor(note.id, color) },
+                onSetDone = { newDone -> viewModel.setDone(note.id, newDone) },
                 onShare = {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"

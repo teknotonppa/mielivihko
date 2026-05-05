@@ -23,6 +23,8 @@
     <string name="capture_mode_text">Vapaa teksti</string>
     <string name="capture_mode_list">Lista</string>
 
+    <string name="action_mark_done">Merkitse tehdyksi</string>
+    <string name="action_mark_open">Palauta avoimeksi</string>
     <string name="action_pin">Kiinnitä</string>
     <string name="action_unpin">Poista kiinnitys</string>
     <string name="action_color">Väri</string>

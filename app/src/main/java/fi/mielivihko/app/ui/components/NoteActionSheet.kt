@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import fi.mielivihko.app.R
 import fi.mielivihko.app.domain.Note
 import fi.mielivihko.app.domain.NoteColor
+import fi.mielivihko.app.domain.NoteType
 import fi.mielivihko.app.ui.theme.MielivihkoColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +53,7 @@ fun NoteActionSheet(
     onDismiss: () -> Unit,
     onTogglePin: () -> Unit,
     onColorPick: (NoteColor) -> Unit,
+    onSetDone: (Boolean) -> Unit,
     onShare: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -72,6 +76,16 @@ fun NoteActionSheet(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
             )
+
+            if (note.type == NoteType.TEXT) {
+                ActionRow(
+                    icon = if (note.done) Icons.Rounded.RadioButtonUnchecked else Icons.Rounded.CheckCircle,
+                    label = stringResource(
+                        if (note.done) R.string.action_mark_open else R.string.action_mark_done,
+                    ),
+                    onClick = { onSetDone(!note.done); onDismiss() },
+                )
+            }
 
             ActionRow(
                 icon = Icons.Rounded.PushPin,
