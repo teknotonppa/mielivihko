@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +31,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +74,7 @@ fun CaptureSheet(
     viewModel: CaptureViewModel = appViewModel { CaptureViewModel(it.noteRepository) },
 ) {
     var mode by rememberSaveable { mutableStateOf(CaptureMode.TEXT) }
-    var body by rememberSaveable { mutableStateOf("• ") }
+    var body by rememberSaveable { mutableStateOf("") }
     var listTitle by rememberSaveable { mutableStateOf("") }
     val listItems = remember { mutableStateListOf<String>() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -83,14 +83,9 @@ fun CaptureSheet(
 
     val saveAndDismiss: () -> Unit = {
         when (mode) {
-            CaptureMode.TEXT -> {
-                val meaningful = body.lines().any { line ->
-                    line.trim().removePrefix("•").removePrefix("-").removePrefix("*").trim().isNotEmpty()
-                }
-                if (meaningful) {
-                    viewModel.saveText(body)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
+            CaptureMode.TEXT -> if (body.isNotBlank()) {
+                viewModel.saveText(body)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             CaptureMode.LIST -> if (listTitle.isNotBlank() || listItems.isNotEmpty()) {
                 viewModel.saveList(listTitle, listItems.toList())
@@ -168,7 +163,6 @@ private fun CaptureContent(
             onModeChange = onModeChange,
             dateLabel = dateLabel,
             onCancel = onCancel,
-            onSave = onSave,
         )
 
         Box(
@@ -189,6 +183,29 @@ private fun CaptureContent(
                 )
             }
         }
+
+        CaptureFooter(onSave = onSave)
+    }
+}
+
+@Composable
+private fun CaptureFooter(onSave: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = onSave,
+            modifier = Modifier.height(48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.cta_save),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
@@ -199,7 +216,6 @@ private fun CaptureHeader(
     onModeChange: (CaptureMode) -> Unit,
     dateLabel: String,
     onCancel: () -> Unit,
-    onSave: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -224,16 +240,8 @@ private fun CaptureHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.padding(end = 12.dp),
             )
-
-            TextButton(onClick = onSave) {
-                Text(
-                    text = stringResource(R.string.cta_save),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
         }
 
         ModeSegmented(
