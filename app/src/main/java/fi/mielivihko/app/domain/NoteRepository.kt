@@ -26,4 +26,5 @@ interface NoteRepository {
 
     suspend fun togglePin(id: String)
     suspend fun setColor(id: String, color: NoteColor)
+    suspend fun setDone(id: String, done: Boolean)
 }

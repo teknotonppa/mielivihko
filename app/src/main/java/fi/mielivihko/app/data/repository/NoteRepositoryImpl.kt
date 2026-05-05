@@ -11,6 +11,7 @@ import fi.mielivihko.app.domain.NoteRepository
 import fi.mielivihko.app.domain.NoteType
 import fi.mielivihko.app.domain.deriveTitle
 import fi.mielivihko.app.util.TagParser
+import fi.mielivihko.app.util.recomputeListDone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,7 +79,7 @@ class NoteRepositoryImpl(
         val now = System.currentTimeMillis()
         val cleanedTitle = title.trim().ifEmpty { "Lista" }
         val orderedItems = items.mapIndexed { idx, it -> it.copy(order = idx) }
-        val note = Note(
+        val rawNote = Note(
             id = UUID.randomUUID().toString(),
             body = cleanedTitle,
             derivedTitle = cleanedTitle,
@@ -88,6 +89,7 @@ class NoteRepositoryImpl(
             checklistItems = orderedItems,
             tags = tagParser.parse(cleanedTitle),
         )
+        val note = recomputeListDone(rawNote, now)
         mutate { it + note }
         return note
     }
@@ -125,10 +127,11 @@ class NoteRepositoryImpl(
             list.map { note ->
                 if (note.id == noteId && note.type == NoteType.CHECKLIST) {
                     val nextOrder = (note.checklistItems.maxOfOrNull { it.order } ?: -1) + 1
-                    note.copy(
+                    val updated = note.copy(
                         checklistItems = note.checklistItems + newItem.copy(order = nextOrder),
                         updatedAt = now,
                     )
+                    recomputeListDone(updated, now)
                 } else note
             }
         }
@@ -148,10 +151,11 @@ class NoteRepositoryImpl(
             list.map { note ->
                 if (note.id == noteId && note.type == NoteType.CHECKLIST) {
                     val nextOrder = (note.checklistItems.maxOfOrNull { it.order } ?: -1) + 1
-                    note.copy(
+                    val updated = note.copy(
                         checklistItems = note.checklistItems + newItem.copy(order = nextOrder),
                         updatedAt = now,
                     )
+                    recomputeListDone(updated, now)
                 } else note
             }
         }
@@ -163,12 +167,13 @@ class NoteRepositoryImpl(
         mutate { list ->
             list.map { note ->
                 if (note.id == noteId && note.type == NoteType.CHECKLIST) {
-                    note.copy(
+                    val updated = note.copy(
                         checklistItems = note.checklistItems.map {
                             if (it.id == itemId) it.copy(checked = !it.checked) else it
                         },
                         updatedAt = now,
                     )
+                    recomputeListDone(updated, now)
                 } else note
             }
         }
@@ -179,12 +184,13 @@ class NoteRepositoryImpl(
         mutate { list ->
             list.map { note ->
                 if (note.id == noteId && note.type == NoteType.CHECKLIST) {
-                    note.copy(
+                    val updated = note.copy(
                         checklistItems = note.checklistItems.map {
                             if (it.id == itemId) it.copy(text = text) else it
                         },
                         updatedAt = now,
                     )
+                    recomputeListDone(updated, now)
                 } else note
             }
         }
@@ -195,11 +201,12 @@ class NoteRepositoryImpl(
         mutate { list ->
             list.map { note ->
                 if (note.id == noteId && note.type == NoteType.CHECKLIST) {
-                    note.copy(
+                    val updated = note.copy(
                         checklistItems = note.checklistItems.filterNot { it.id == itemId }
                             .mapIndexed { idx, it -> it.copy(order = idx) },
                         updatedAt = now,
                     )
+                    recomputeListDone(updated, now)
                 } else note
             }
         }
@@ -255,6 +262,33 @@ class NoteRepositoryImpl(
         }
     }
 
+    override suspend fun setDone(id: String, done: Boolean) {
+        val now = System.currentTimeMillis()
+        mutate { list ->
+            list.map { note ->
+                if (note.id != id) return@map note
+                require(note.type == NoteType.TEXT) {
+                    "setDone is only supported for TEXT notes; CHECKLIST done is derived"
+                }
+                if (done) {
+                    note.copy(
+                        done = true,
+                        doneAt = now,
+                        pinned = false,
+                        pinnedOrder = null,
+                        updatedAt = now,
+                    )
+                } else {
+                    note.copy(
+                        done = false,
+                        doneAt = null,
+                        updatedAt = now,
+                    )
+                }
+            }
+        }
+    }
+
     private companion object {
         const val MAX_PINS = 5
     }
@@ -292,6 +326,8 @@ class NoteRepositoryImpl(
                 itemsArr.put(io)
             }
             o.put("checklistItems", itemsArr)
+            o.put("done", n.done)
+            o.put("doneAt", n.doneAt ?: JSONObject.NULL)
             arr.put(o)
         }
         return arr.toString()
@@ -328,6 +364,8 @@ class NoteRepositoryImpl(
                             parentId = if (io.isNull("parentId")) null else io.optString("parentId").takeIf { it.isNotEmpty() },
                         )
                     }.sortedBy { it.order },
+                    done = o.optBoolean("done", false),
+                    doneAt = if (o.isNull("doneAt")) null else o.optLong("doneAt").takeIf { it != 0L },
                 )
             }
         }.getOrDefault(emptyList())
