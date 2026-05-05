@@ -20,14 +20,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +97,13 @@ fun CaptureSheet(
         }
     }
 
+    val cancelAndDismiss: () -> Unit = {
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = saveAndDismiss,
         sheetState = sheetState,
@@ -118,7 +128,8 @@ fun CaptureSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            onClose = saveAndDismiss,
+            onCancel = cancelAndDismiss,
+            onSave = saveAndDismiss,
         )
     }
 }
@@ -133,7 +144,8 @@ private fun CaptureContent(
     onListTitleChange: (String) -> Unit,
     listItems: List<String>,
     onAddItem: (String) -> Unit,
-    onClose: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
 ) {
     val dateLabel = remember {
         SimpleDateFormat("d.M.yyyy HH:mm", Locale.getDefault()).format(Date())
@@ -149,7 +161,8 @@ private fun CaptureContent(
             mode = mode,
             onModeChange = onModeChange,
             dateLabel = dateLabel,
-            onClose = onClose,
+            onCancel = onCancel,
+            onSave = onSave,
         )
 
         Box(
@@ -173,61 +186,84 @@ private fun CaptureContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CaptureHeader(
     mode: CaptureMode,
     onModeChange: (CaptureMode) -> Unit,
     dateLabel: String,
-    onClose: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onClose) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.cta_close),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onCancel) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.cta_discard),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = dateLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 8.dp),
             )
+
+            TextButton(onClick = onSave) {
+                Text(
+                    text = stringResource(R.string.cta_save),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
 
-        ModeToggle(mode = mode, onModeChange = onModeChange)
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = dateLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(end = 12.dp),
+        ModeSegmented(
+            mode = mode,
+            onModeChange = onModeChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModeToggle(
+private fun ModeSegmented(
     mode: CaptureMode,
     onModeChange: (CaptureMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val nextMode = if (mode == CaptureMode.TEXT) CaptureMode.LIST else CaptureMode.TEXT
-    val icon = if (mode == CaptureMode.TEXT) Icons.Rounded.Checklist else Icons.Rounded.Notes
-    val label = if (mode == CaptureMode.TEXT) {
-        stringResource(R.string.capture_mode_list)
-    } else {
-        stringResource(R.string.capture_mode_text)
-    }
-
-    IconButton(onClick = { onModeChange(nextMode) }) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.primary,
-        )
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        SegmentedButton(
+            selected = mode == CaptureMode.TEXT,
+            onClick = { if (mode != CaptureMode.TEXT) onModeChange(CaptureMode.TEXT) },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            icon = {},
+        ) {
+            Text(stringResource(R.string.capture_mode_text))
+        }
+        SegmentedButton(
+            selected = mode == CaptureMode.LIST,
+            onClick = { if (mode != CaptureMode.LIST) onModeChange(CaptureMode.LIST) },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            icon = {},
+        ) {
+            Text(stringResource(R.string.capture_mode_list))
+        }
     }
 }
 
