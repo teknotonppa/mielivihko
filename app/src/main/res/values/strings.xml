@@ -41,6 +41,7 @@
     <string name="filter_clear">Tyhjennä</string>
 
     <string name="pinned_section">Kiinnitetyt</string>
+    <string name="section_done">Tehdyt</string>
     <string name="throwback_year_ago">Vuosi sitten kirjoitit…</string>
     <string name="throwback_month_ago">Kuukausi sitten kirjoitit…</string>
     <string name="throwback_dismiss">Sulje</string>

@@ -76,6 +76,7 @@ import fi.mielivihko.app.ui.components.ConfettiOverlay
 import fi.mielivihko.app.ui.components.EmptyStateHero
 import fi.mielivihko.app.ui.components.NoteActionSheet
 import fi.mielivihko.app.ui.components.NoteCard
+import fi.mielivihko.app.ui.components.NoteRow
 import fi.mielivihko.app.ui.components.SkeletonNoteCard
 import fi.mielivihko.app.ui.components.SortBottomSheet
 import fi.mielivihko.app.ui.components.SwipeActions
@@ -111,7 +112,7 @@ fun HomeScreen(
     var milestoneVisible by remember { mutableStateOf(false) }
 
     val onNoteClick: (Note) -> Unit = { note ->
-        if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else editorNoteId = note.id
+        if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else viewModel.setDone(note.id, !note.done)
     }
     val onLongClickNote: (Note) -> Unit = { note -> actionSheetNoteId = note.id }
 
@@ -208,16 +209,19 @@ fun HomeScreen(
                 else -> Feed(
                     pinned = state.pinned,
                     sections = state.sections,
+                    doneSection = state.doneSection,
                     throwback = state.throwback,
                     contentPadding = padding,
                     listState = listState,
                     compact = state.compactMode,
                     onArchive = viewModel::archive,
                     onTogglePin = viewModel::togglePin,
+                    onSoftDelete = viewModel::softDelete,
                     onNoteClick = onNoteClick,
                     onLongClick = onLongClickNote,
-                    onTagClick = { tag -> viewModel.setActiveTag(tag) },
                     onThrowbackDismiss = viewModel::dismissThrowback,
+                    onChecklistOpen = onChecklistOpen,
+                    onTextEditorOpen = { editorNoteId = it.id },
                 )
             }
         }
@@ -419,16 +423,19 @@ private fun HomeTopBar(
 private fun Feed(
     pinned: List<Note>,
     sections: List<FeedSection>,
+    doneSection: List<Note>,
     throwback: fi.mielivihko.app.util.Throwback?,
     contentPadding: PaddingValues,
     listState: LazyListState,
     compact: Boolean,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
+    onSoftDelete: (String) -> Unit,
     onNoteClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
-    onTagClick: (String) -> Unit,
     onThrowbackDismiss: () -> Unit,
+    onChecklistOpen: (Note) -> Unit,
+    onTextEditorOpen: (Note) -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -438,10 +445,8 @@ private fun Feed(
         contentPadding = PaddingValues(
             top = contentPadding.calculateTopPadding() + 4.dp,
             bottom = contentPadding.calculateBottomPadding() + 12.dp,
-            start = 16.dp,
-            end = 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (throwback != null) {
             item(key = "throwback-${throwback.note.id}") {
@@ -449,7 +454,9 @@ private fun Feed(
                     throwback = throwback,
                     onDismiss = onThrowbackDismiss,
                     onClick = { onNoteClick(throwback.note) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .animateItem(),
                 )
             }
         }
@@ -459,14 +466,20 @@ private fun Feed(
                 FeedHeader(text = stringResource(R.string.pinned_section))
             }
             items(items = pinned, key = { "pin-${it.id}" }) { note ->
-                NoteRow(
+                NoteRowItem(
                     note = note,
                     compact = compact,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
-                    onNoteClick = onNoteClick,
+                    onRowClick = onNoteClick,
+                    onTrailingClick = trailingClickHandler(
+                        note = note,
+                        onSoftDelete = onSoftDelete,
+                        onChecklistOpen = onChecklistOpen,
+                        onTextEditorOpen = onTextEditorOpen,
+                    ),
                     onLongClick = onLongClick,
-                    onTagClick = onTagClick,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -476,17 +489,59 @@ private fun Feed(
                 FeedHeader(text = labelFor(section.group))
             }
             items(items = section.notes, key = { it.id }) { note ->
-                NoteRow(
+                NoteRowItem(
                     note = note,
                     compact = compact,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
-                    onNoteClick = onNoteClick,
+                    onRowClick = onNoteClick,
+                    onTrailingClick = trailingClickHandler(
+                        note = note,
+                        onSoftDelete = onSoftDelete,
+                        onChecklistOpen = onChecklistOpen,
+                        onTextEditorOpen = onTextEditorOpen,
+                    ),
                     onLongClick = onLongClick,
-                    onTagClick = onTagClick,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
+
+        if (doneSection.isNotEmpty()) {
+            stickyHeader(key = "header-done") {
+                FeedHeader(text = stringResource(R.string.section_done))
+            }
+            items(items = doneSection, key = { it.id }) { note ->
+                NoteRowItem(
+                    note = note,
+                    compact = compact,
+                    onArchive = onArchive,
+                    onTogglePin = onTogglePin,
+                    onRowClick = onNoteClick,
+                    onTrailingClick = trailingClickHandler(
+                        note = note,
+                        onSoftDelete = onSoftDelete,
+                        onChecklistOpen = onChecklistOpen,
+                        onTextEditorOpen = onTextEditorOpen,
+                    ),
+                    onLongClick = onLongClick,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+}
+
+private fun trailingClickHandler(
+    note: Note,
+    onSoftDelete: (String) -> Unit,
+    onChecklistOpen: (Note) -> Unit,
+    onTextEditorOpen: (Note) -> Unit,
+): (Note) -> Unit = { _ ->
+    when {
+        note.done -> onSoftDelete(note.id)
+        note.type == NoteType.CHECKLIST -> onChecklistOpen(note)
+        else -> onTextEditorOpen(note)
     }
 }
 
@@ -507,26 +562,28 @@ private fun FeedHeader(text: String) {
 }
 
 @Composable
-private fun NoteRow(
+private fun NoteRowItem(
     note: Note,
     compact: Boolean,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
-    onNoteClick: (Note) -> Unit,
+    onRowClick: (Note) -> Unit,
+    onTrailingClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
-    onTagClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     SwipeActions(
         onArchive = { onArchive(note.id) },
         onTogglePin = { onTogglePin(note.id) },
         isPinned = note.pinned,
+        modifier = modifier,
     ) {
-        NoteCard(
+        NoteRow(
             note = note,
             compact = compact,
-            onClick = { onNoteClick(note) },
-            onLongClick = { onLongClick(note) },
-            onTagClick = onTagClick,
+            onRowClick = onRowClick,
+            onTrailingClick = onTrailingClick,
+            onLongClick = onLongClick,
         )
     }
 }
