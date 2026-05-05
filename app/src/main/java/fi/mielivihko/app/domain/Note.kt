@@ -16,6 +16,8 @@ data class Note(
     val tags: List<String> = emptyList(),
     val type: NoteType = NoteType.TEXT,
     val checklistItems: List<ChecklistItem> = emptyList(),
+    val done: Boolean = false,
+    val doneAt: Long? = null,
 )
 
 data class ChecklistItem(
