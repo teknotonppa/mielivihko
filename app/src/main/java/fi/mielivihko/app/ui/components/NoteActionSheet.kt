@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -57,6 +58,7 @@ fun NoteActionSheet(
     onShare: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
+    onStartMultiSelect: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -114,6 +116,13 @@ fun NoteActionSheet(
                 label = stringResource(R.string.action_share),
                 onClick = { onShare(); onDismiss() },
             )
+            if (onStartMultiSelect != null) {
+                ActionRow(
+                    icon = Icons.Rounded.DoneAll,
+                    label = stringResource(R.string.cta_select_multiple),
+                    onClick = { onStartMultiSelect(); onDismiss() },
+                )
+            }
             ActionRow(
                 icon = Icons.Rounded.Archive,
                 label = stringResource(R.string.action_archive),

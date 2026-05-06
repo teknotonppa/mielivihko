@@ -32,10 +32,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,10 +117,28 @@ fun HomeScreen(
     // 1.2s animation won't replay — that's fine, snackbar already shown the milestone.
     var milestoneVisible by remember { mutableStateOf(false) }
 
+    var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
+
     val onNoteClick: (Note) -> Unit = { note ->
-        if (note.type == NoteType.CHECKLIST) onChecklistOpen(note) else viewModel.setDone(note.id, !note.done)
+        if (state.selectionMode) {
+            viewModel.toggleSelected(note.id)
+        } else if (note.type == NoteType.CHECKLIST) {
+            onChecklistOpen(note)
+        } else {
+            viewModel.setDone(note.id, !note.done)
+        }
     }
-    val onLongClickNote: (Note) -> Unit = { note -> actionSheetNoteId = note.id }
+    val onLongClickNote: (Note) -> Unit = { note ->
+        if (state.selectionMode) {
+            viewModel.toggleSelected(note.id)
+        } else {
+            actionSheetNoteId = note.id
+        }
+    }
+
+    BackHandler(enabled = state.selectionMode) {
+        viewModel.exitSelectionMode()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -142,15 +166,28 @@ fun HomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
-                HomeTopBar(
-                    searchQuery = state.searchQuery,
-                    onSearchChange = viewModel::setSearchQuery,
-                    activeTag = state.activeTag,
-                    onClearTag = { viewModel.setActiveTag(null) },
-                    isScrolled = isScrolled,
-                    onSortClick = { sortSheetOpen = true },
-                    onSettingsClick = onSettingsClick,
-                )
+                if (state.selectionMode) {
+                    SelectActionBar(
+                        count = state.selectedIds.size,
+                        onCancel = { viewModel.exitSelectionMode() },
+                        onSelectAll = { viewModel.selectAllVisible() },
+                        onArchive = {
+                            viewModel.archiveSelected()
+                        },
+                        onDelete = { confirmDeleteSelected = true },
+                    )
+                } else {
+                    HomeTopBar(
+                        searchQuery = state.searchQuery,
+                        onSearchChange = viewModel::setSearchQuery,
+                        activeTag = state.activeTag,
+                        onClearTag = { viewModel.setActiveTag(null) },
+                        isScrolled = isScrolled,
+                        onSortClick = { sortSheetOpen = true },
+                        onSelectClick = { viewModel.enterSelectionMode() },
+                        onSettingsClick = onSettingsClick,
+                    )
+                }
             },
             contentWindowInsets = WindowInsets.systemBars,
             snackbarHost = {
@@ -164,11 +201,13 @@ fun HomeScreen(
                 }
             },
             bottomBar = {
-                BottomCaptureBar(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    viewModel.markCoachmarkSeen()
-                    onCaptureClick()
-                })
+                if (!state.selectionMode) {
+                    BottomCaptureBar(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.markCoachmarkSeen()
+                        onCaptureClick()
+                    })
+                }
             },
         ) { padding ->
             when {
@@ -214,6 +253,8 @@ fun HomeScreen(
                     contentPadding = padding,
                     listState = listState,
                     compact = state.compactMode,
+                    selectionMode = state.selectionMode,
+                    selectedIds = state.selectedIds,
                     onArchive = viewModel::archive,
                     onTogglePin = viewModel::togglePin,
                     onSoftDelete = viewModel::softDelete,
@@ -254,6 +295,7 @@ fun HomeScreen(
                 },
                 onArchive = { viewModel.archive(note.id) },
                 onDelete = { viewModel.softDelete(note.id) },
+                onStartMultiSelect = { viewModel.enterSelectionMode(note.id) },
             )
         } else {
             // Note no longer in list (deleted/archived) — clear sheet
@@ -278,6 +320,87 @@ fun HomeScreen(
             onDismiss = { sortSheetOpen = false },
         )
     }
+
+    if (confirmDeleteSelected) {
+        val count = state.selectedIds.size
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSelected = false },
+            title = { Text(stringResource(R.string.confirm_delete_selected_title)) },
+            text = { Text(stringResource(R.string.confirm_delete_selected_message, count)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.softDeleteSelected()
+                    confirmDeleteSelected = false
+                }) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteSelected = false }) {
+                    Text(stringResource(R.string.cta_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SelectActionBar(
+    count: Int,
+    onCancel: () -> Unit,
+    onSelectAll: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val enabled = count > 0
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onCancel) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.cta_cancel),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text = if (count == 0) stringResource(R.string.select_pick_notes)
+            else stringResource(R.string.select_count, count),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onSelectAll) {
+            Icon(
+                imageVector = Icons.Rounded.DoneAll,
+                contentDescription = stringResource(R.string.cta_select_all),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onArchive, enabled = enabled) {
+            Icon(
+                imageVector = Icons.Rounded.Archive,
+                contentDescription = stringResource(R.string.action_archive),
+                tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            )
+        }
+        IconButton(onClick = onDelete, enabled = enabled) {
+            Icon(
+                imageVector = Icons.Rounded.Delete,
+                contentDescription = stringResource(R.string.action_delete),
+                tint = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -289,6 +412,7 @@ private fun HomeTopBar(
     onClearTag: () -> Unit,
     isScrolled: Boolean,
     onSortClick: () -> Unit,
+    onSelectClick: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -367,6 +491,17 @@ private fun HomeTopBar(
                 )
             }
             IconButton(
+                onClick = onSelectClick,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DoneAll,
+                    contentDescription = stringResource(R.string.cta_select_multiple),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(
                 onClick = onSettingsClick,
                 modifier = Modifier.size(36.dp),
             ) {
@@ -430,6 +565,8 @@ private fun Feed(
     contentPadding: PaddingValues,
     listState: LazyListState,
     compact: Boolean,
+    selectionMode: Boolean,
+    selectedIds: Set<String>,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
     onSoftDelete: (String) -> Unit,
@@ -471,6 +608,8 @@ private fun Feed(
                 NoteRowItem(
                     note = note,
                     compact = compact,
+                    selectionMode = selectionMode,
+                    selected = note.id in selectedIds,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
                     onRowClick = onNoteClick,
@@ -494,6 +633,8 @@ private fun Feed(
                 NoteRowItem(
                     note = note,
                     compact = compact,
+                    selectionMode = selectionMode,
+                    selected = note.id in selectedIds,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
                     onRowClick = onNoteClick,
@@ -517,6 +658,8 @@ private fun Feed(
                 NoteRowItem(
                     note = note,
                     compact = compact,
+                    selectionMode = selectionMode,
+                    selected = note.id in selectedIds,
                     onArchive = onArchive,
                     onTogglePin = onTogglePin,
                     onRowClick = onNoteClick,
@@ -567,6 +710,8 @@ private fun FeedHeader(text: String) {
 private fun NoteRowItem(
     note: Note,
     compact: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
     onArchive: (String) -> Unit,
     onTogglePin: (String) -> Unit,
     onRowClick: (Note) -> Unit,
@@ -574,19 +719,32 @@ private fun NoteRowItem(
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SwipeActions(
-        onArchive = { onArchive(note.id) },
-        onTogglePin = { onTogglePin(note.id) },
-        isPinned = note.pinned,
-        modifier = modifier,
-    ) {
+    if (selectionMode) {
         NoteRow(
             note = note,
             compact = compact,
             onRowClick = onRowClick,
             onTrailingClick = onTrailingClick,
             onLongClick = onLongClick,
+            modifier = modifier,
+            selectionMode = true,
+            selected = selected,
         )
+    } else {
+        SwipeActions(
+            onArchive = { onArchive(note.id) },
+            onTogglePin = { onTogglePin(note.id) },
+            isPinned = note.pinned,
+            modifier = modifier,
+        ) {
+            NoteRow(
+                note = note,
+                compact = compact,
+                onRowClick = onRowClick,
+                onTrailingClick = onTrailingClick,
+                onLongClick = onLongClick,
+            )
+        }
     }
 }
 

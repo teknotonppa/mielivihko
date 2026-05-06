@@ -57,6 +57,8 @@ fun NoteRow(
     onTrailingClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -69,9 +71,16 @@ fun NoteRow(
     val verticalPad = if (compact) 6.dp else 10.dp
     val minHeight = if (compact) 48.dp else 56.dp
 
+    val rowBg = if (selectionMode && selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    } else {
+        Color.Transparent
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(rowBg)
             .scale(scale)
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -84,7 +93,11 @@ fun NoteRow(
     ) {
         ColorStripe(note.color, isDark)
         Spacer(Modifier.width(if (note.color == NoteColor.NONE) 16.dp else 12.dp))
-        Bullet(note = note)
+        if (selectionMode) {
+            SelectionBullet(selected = selected)
+        } else {
+            Bullet(note = note)
+        }
         Spacer(Modifier.width(12.dp))
         RowText(
             note = note,
@@ -93,8 +106,46 @@ fun NoteRow(
                 .padding(vertical = verticalPad),
         )
         Spacer(Modifier.width(8.dp))
-        TrailingArea(note = note, onClick = { onTrailingClick(note) })
-        Spacer(Modifier.width(8.dp))
+        if (!selectionMode) {
+            TrailingArea(note = note, onClick = { onTrailingClick(note) })
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Spacer(Modifier.width(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SelectionBullet(selected: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val outline = MaterialTheme.colorScheme.outline
+    Box(
+        modifier = Modifier.size(36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = outline,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

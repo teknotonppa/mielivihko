@@ -65,6 +65,12 @@
     <string name="cta_back">Takaisin</string>
     <string name="cta_cancel">Peruuta</string>
     <string name="cta_delete_permanent">Poista pysyvästi</string>
+    <string name="cta_select_multiple">Valitse useita</string>
+    <string name="cta_select_all">Valitse kaikki</string>
+    <string name="select_pick_notes">Valitse muistioita</string>
+    <string name="select_count">%1$d valittu</string>
+    <string name="confirm_delete_selected_title">Poistetaanko?</string>
+    <string name="confirm_delete_selected_message">Poistetaan %1$d muistiota. Tämän voi perua arkistosta.</string>
 
     <string name="archive_title">Arkisto</string>
     <string name="archive_subtitle">Arkistoidut muistiot</string>

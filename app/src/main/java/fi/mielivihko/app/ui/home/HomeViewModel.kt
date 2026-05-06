@@ -36,6 +36,8 @@ data class HomeUiState(
     val isInitialLoad: Boolean = true,
     val compactMode: Boolean = false,
     val coachmarkSeen: Boolean = false,
+    val selectionMode: Boolean = false,
+    val selectedIds: Set<String> = emptySet(),
 )
 
 data class FeedSection(
@@ -97,14 +99,37 @@ class HomeViewModel(
     val activeTag: StateFlow<String?> = _activeTag
 
     private val _throwbackDismissed = MutableStateFlow(false)
+    private val _selectionMode = MutableStateFlow(false)
+    private val _selectedIds = MutableStateFlow<Set<String>>(emptySet())
 
-    val state: StateFlow<HomeUiState> = combine(
+    private data class FeedInputs(
+        val allActive: List<Note>,
+        val query: String,
+        val tag: String?,
+        val throwbackDismissed: Boolean,
+        val prefs: fi.mielivihko.app.domain.UserPreferences,
+    )
+
+    private val feedInputs: Flow<FeedInputs> = combine(
         repo.observeActive(),
         _searchQuery,
         _activeTag,
         _throwbackDismissed,
         userPrefsRepository.observe(),
     ) { allActive, query, tag, throwbackDismissed, prefs ->
+        FeedInputs(allActive, query, tag, throwbackDismissed, prefs)
+    }
+
+    val state: StateFlow<HomeUiState> = combine(
+        feedInputs,
+        _selectionMode,
+        _selectedIds,
+    ) { inputs, selectionMode, selectedIds ->
+        val allActive = inputs.allActive
+        val query = inputs.query
+        val tag = inputs.tag
+        val throwbackDismissed = inputs.throwbackDismissed
+        val prefs = inputs.prefs
         val q = query.trim().lowercase()
 
         val tagFiltered = if (tag != null) {
@@ -130,11 +155,17 @@ class HomeViewModel(
             pickThrowback(allActive)
         } else null
 
+        // Drop selected ids that no longer exist in the visible feed (e.g. after delete).
+        val visibleIds = (feed.pinned + feed.sections.flatMap { it.notes } + feed.doneSection)
+            .map { it.id }
+            .toSet()
+        val cleanedSelection = selectedIds.intersect(visibleIds)
+
         HomeUiState(
             pinned = feed.pinned,
             sections = feed.sections,
             doneSection = feed.doneSection,
-            throwback = throwback,
+            throwback = if (selectionMode) null else throwback,
             isEmpty = visibleNotes.isEmpty(),
             activeTag = tag,
             searchQuery = query,
@@ -143,6 +174,8 @@ class HomeViewModel(
             isInitialLoad = false,
             compactMode = prefs.compactMode,
             coachmarkSeen = prefs.coachmarkSeen,
+            selectionMode = selectionMode,
+            selectedIds = cleanedSelection,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -217,6 +250,45 @@ class HomeViewModel(
 
     fun markCoachmarkSeen() {
         viewModelScope.launch { userPrefsRepository.markCoachmarkSeen() }
+    }
+
+    fun enterSelectionMode(initialId: String? = null) {
+        _selectionMode.value = true
+        _selectedIds.value = if (initialId != null) setOf(initialId) else emptySet()
+    }
+
+    fun toggleSelected(id: String) {
+        val current = _selectedIds.value
+        _selectedIds.value = if (id in current) current - id else current + id
+    }
+
+    fun exitSelectionMode() {
+        _selectionMode.value = false
+        _selectedIds.value = emptySet()
+    }
+
+    fun selectAllVisible() {
+        val s = state.value
+        val all = (s.pinned + s.sections.flatMap { it.notes } + s.doneSection).map { it.id }.toSet()
+        _selectedIds.value = all
+    }
+
+    fun archiveSelected() {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ids.forEach { repo.archive(it) }
+            exitSelectionMode()
+        }
+    }
+
+    fun softDeleteSelected() {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ids.forEach { repo.softDelete(it) }
+            exitSelectionMode()
+        }
     }
 
     private companion object {
