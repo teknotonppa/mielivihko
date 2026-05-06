@@ -1,6 +1,12 @@
 package fi.mielivihko.app.ui.capture
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,31 +18,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AddCircle
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,7 +55,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,13 +62,12 @@ import androidx.compose.ui.unit.dp
 import fi.mielivihko.app.R
 import fi.mielivihko.app.ui.appViewModel
 import fi.mielivihko.app.util.BulletContinuation
-import kotlinx.coroutines.delay
+import fi.mielivihko.app.util.CaptureDetector
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private enum class CaptureMode { TEXT, LIST }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,26 +75,25 @@ fun CaptureSheet(
     onDismiss: () -> Unit,
     viewModel: CaptureViewModel = appViewModel { CaptureViewModel(it.noteRepository) },
 ) {
-    var mode by rememberSaveable { mutableStateOf(CaptureMode.TEXT) }
-    var body by rememberSaveable { mutableStateOf("") }
-    var listTitle by rememberSaveable { mutableStateOf("") }
-    val listItems = remember { mutableStateListOf<String>() }
+    var bodyText by rememberSaveable { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    var burstKey by remember { mutableIntStateOf(0) }
 
-    val saveCurrent: () -> Boolean = {
-        when (mode) {
-            CaptureMode.TEXT -> if (body.isNotBlank()) {
-                viewModel.saveText(body)
+    val saveCurrent: () -> Boolean = save@{
+        when (val detected = CaptureDetector.detect(bodyText)) {
+            CaptureDetector.Detected.Empty -> false
+            is CaptureDetector.Detected.Text -> {
+                viewModel.saveText(detected.body)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 true
-            } else false
-            CaptureMode.LIST -> if (listTitle.isNotBlank() || listItems.isNotEmpty()) {
-                viewModel.saveList(listTitle, listItems.toList())
+            }
+            is CaptureDetector.Detected.List -> {
+                viewModel.saveList(detected.title, detected.items)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 true
-            } else false
+            }
         }
     }
 
@@ -107,10 +107,8 @@ fun CaptureSheet(
 
     val saveAndContinue: () -> Unit = {
         if (saveCurrent()) {
-            // Reset capture state for the next entry, stay in sheet.
-            body = ""
-            listTitle = ""
-            listItems.clear()
+            bodyText = ""
+            burstKey += 1
         }
     }
 
@@ -128,43 +126,26 @@ fun CaptureSheet(
         modifier = Modifier.fillMaxHeight(),
     ) {
         CaptureContent(
-            mode = mode,
-            onModeChange = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                mode = it
-            },
-            body = body,
-            onBodyChange = { body = it },
-            listTitle = listTitle,
-            onListTitleChange = { listTitle = it },
-            listItems = listItems,
-            onAddItem = { text ->
-                val cleaned = text.trim()
-                if (cleaned.isNotEmpty()) {
-                    listItems.add(cleaned)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            },
+            bodyText = bodyText,
+            onBodyChange = { bodyText = it },
+            isContentEmpty = CaptureDetector.detect(bodyText) is CaptureDetector.Detected.Empty,
+            burstKey = burstKey,
             onCancel = cancelAndDismiss,
-            onSave = saveAndDismiss,
-            onAddAnother = saveAndContinue,
+            onSaveAndContinue = saveAndContinue,
+            onSaveAndDismiss = saveAndDismiss,
         )
     }
 }
 
 @Composable
 private fun CaptureContent(
-    mode: CaptureMode,
-    onModeChange: (CaptureMode) -> Unit,
-    body: String,
+    bodyText: String,
     onBodyChange: (String) -> Unit,
-    listTitle: String,
-    onListTitleChange: (String) -> Unit,
-    listItems: List<String>,
-    onAddItem: (String) -> Unit,
+    isContentEmpty: Boolean,
+    burstKey: Int,
     onCancel: () -> Unit,
-    onSave: () -> Unit,
-    onAddAnother: () -> Unit,
+    onSaveAndContinue: () -> Unit,
+    onSaveAndDismiss: () -> Unit,
 ) {
     val dateLabel = remember {
         SimpleDateFormat("d.M.yyyy HH:mm", Locale.getDefault()).format(Date())
@@ -177,147 +158,76 @@ private fun CaptureContent(
             .padding(horizontal = 8.dp),
     ) {
         CaptureHeader(
-            mode = mode,
-            onModeChange = onModeChange,
             dateLabel = dateLabel,
             onCancel = onCancel,
-            onSave = onSave,
         )
 
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            when (mode) {
-                CaptureMode.TEXT -> TextModeBody(
-                    body = body,
-                    onBodyChange = onBodyChange,
-                )
-                CaptureMode.LIST -> ListModeBody(
-                    title = listTitle,
-                    onTitleChange = onListTitleChange,
-                    items = listItems,
-                    onAddItem = onAddItem,
-                )
-            }
-        }
-
-        CaptureFooter(onAddAnother = onAddAnother)
-    }
-}
-
-@Composable
-private fun CaptureFooter(onAddAnother: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Button(
-            onClick = onAddAnother,
-            modifier = Modifier.height(48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.cta_add_another),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CaptureHeader(
-    mode: CaptureMode,
-    onModeChange: (CaptureMode) -> Unit,
-    dateLabel: String,
-    onCancel: () -> Unit,
-    onSave: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .weight(1f),
         ) {
-            IconButton(onClick = onCancel) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.cta_discard),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                text = dateLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 8.dp),
+            CaptureBody(
+                text = bodyText,
+                onTextChange = onBodyChange,
             )
-
-            TextButton(onClick = onSave) {
-                Text(
-                    text = stringResource(R.string.cta_save),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            CheckBurst(burstKey = burstKey)
         }
 
-        ModeSegmented(
-            mode = mode,
-            onModeChange = onModeChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+        CaptureImeToolbar(
+            isContentEmpty = isContentEmpty,
+            onListToggle = {
+                // List-toggle inserts "- " at start of current line. Cursor handled inside body via state hoist.
+                // Implemented by transforming the bodyText: find a "natural" insert point (start of last line if cursor unknown).
+                onBodyChange(toggleListPrefixOnLastLine(bodyText))
+            },
+            onSaveAndContinue = onSaveAndContinue,
+            onSaveAndDismiss = onSaveAndDismiss,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModeSegmented(
-    mode: CaptureMode,
-    onModeChange: (CaptureMode) -> Unit,
-    modifier: Modifier = Modifier,
+private fun CaptureHeader(
+    dateLabel: String,
+    onCancel: () -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        SegmentedButton(
-            selected = mode == CaptureMode.TEXT,
-            onClick = { if (mode != CaptureMode.TEXT) onModeChange(CaptureMode.TEXT) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            icon = {},
-        ) {
-            Text(stringResource(R.string.capture_mode_text))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onCancel) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.cta_discard),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        SegmentedButton(
-            selected = mode == CaptureMode.LIST,
-            onClick = { if (mode != CaptureMode.LIST) onModeChange(CaptureMode.LIST) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            icon = {},
-        ) {
-            Text(stringResource(R.string.capture_mode_list))
-        }
+
+        Spacer(Modifier.weight(1f))
+
+        Text(
+            text = dateLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(end = 12.dp),
+        )
     }
 }
 
 @Composable
-private fun TextModeBody(
-    body: String,
-    onBodyChange: (String) -> Unit,
+private fun CaptureBody(
+    text: String,
+    onTextChange: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    var fieldValue by remember {
-        mutableStateOf(TextFieldValue(text = body, selection = TextRange(body.length)))
+    var fieldValue by remember(Unit) {
+        mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length)))
     }
 
     LaunchedEffect(Unit) {
@@ -328,7 +238,15 @@ private fun TextModeBody(
         }
     }
 
-    Box(
+    // Push externally-driven text changes (e.g. clear after save, list-toggle insert) into fieldValue.
+    // Cursor goes to end since the change came from a button, not typing.
+    LaunchedEffect(text) {
+        if (text != fieldValue.text) {
+            fieldValue = TextFieldValue(text = text, selection = TextRange(text.length))
+        }
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -338,10 +256,11 @@ private fun TextModeBody(
             onValueChange = { newValue ->
                 val adjusted = BulletContinuation.apply(fieldValue, newValue)
                 fieldValue = adjusted
-                if (adjusted.text != body) onBodyChange(adjusted.text)
+                if (adjusted.text != text) onTextChange(adjusted.text)
             },
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .focusRequester(focusRequester),
             textStyle = LocalTextStyle.current.merge(
                 MaterialTheme.typography.bodyLarge.copy(
@@ -352,11 +271,19 @@ private fun TextModeBody(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorationBox = { inner ->
                 if (fieldValue.text.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.capture_placeholder),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.capture_placeholder),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.capture_hint_list_syntax),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
                 }
                 inner()
             },
@@ -365,140 +292,117 @@ private fun TextModeBody(
 }
 
 @Composable
-private fun ListModeBody(
-    title: String,
-    onTitleChange: (String) -> Unit,
-    items: List<String>,
-    onAddItem: (String) -> Unit,
+private fun CaptureImeToolbar(
+    isContentEmpty: Boolean,
+    onListToggle: () -> Unit,
+    onSaveAndContinue: () -> Unit,
+    onSaveAndDismiss: () -> Unit,
 ) {
-    val titleFocus = remember { FocusRequester() }
-    val itemFocus = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    var draftItem by rememberSaveable { mutableStateOf("") }
-    var titleConfirmed by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (!titleConfirmed) {
-            delay(150)
-            runCatching {
-                titleFocus.requestFocus()
-                keyboardController?.show()
-            }
-        }
-    }
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        BasicTextField(
-            value = title,
-            onValueChange = onTitleChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(titleFocus)
-                .padding(vertical = 12.dp),
-            textStyle = MaterialTheme.typography.headlineMedium.copy(
-                color = MaterialTheme.colorScheme.onBackground,
-            ),
-            singleLine = true,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(
-                imeAction = ImeAction.Next,
-                capitalization = KeyboardCapitalization.Sentences,
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = {
-                    titleConfirmed = true
-                    itemFocus.requestFocus()
-                },
-            ),
-            decorationBox = { inner ->
-                if (title.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.capture_list_title_placeholder),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                inner()
-            },
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(items = items) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Checklist,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(end = 8.dp),
-                    )
-                    Text(
-                        text = item,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-        }
-
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicTextField(
-                value = draftItem,
-                onValueChange = { draftItem = it },
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(itemFocus),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onBackground,
-                ),
-                singleLine = true,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (draftItem.isNotBlank()) {
-                            onAddItem(draftItem)
-                            draftItem = ""
-                            itemFocus.requestFocus()
-                        }
+            IconButton(onClick = onListToggle) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                    contentDescription = stringResource(R.string.capture_toolbar_list),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            IconButton(
+                onClick = onSaveAndContinue,
+                enabled = !isContentEmpty,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AddCircle,
+                    contentDescription = stringResource(R.string.capture_toolbar_add_another),
+                    tint = if (isContentEmpty) {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                    } else {
+                        MaterialTheme.colorScheme.primary
                     },
-                ),
-                decorationBox = { inner ->
-                    if (draftItem.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.capture_list_add_item),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    inner()
-                },
-            )
+                )
+            }
+
+            IconButton(
+                onClick = onSaveAndDismiss,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = stringResource(R.string.capture_toolbar_done),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun CheckBurst(burstKey: Int) {
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(burstKey) {
+        if (burstKey == 0) return@LaunchedEffect
+        visible = true
+        delay(420)
+        visible = false
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.6f, animationSpec = tween(180)),
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 1.1f, animationSpec = tween(180)),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(56.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Toggle bullet prefix on the last (or only) line. Used by the `📋` toolbar button.
+ *
+ * Heuristic: operate on the current focus line — but since the cursor isn't hoisted to
+ * this level, we operate on the LAST line (where the user is most likely typing). If
+ * the last line already has a bullet marker, strip it; otherwise prepend "- ".
+ */
+internal fun toggleListPrefixOnLastLine(text: String): String {
+    val lastNewline = text.lastIndexOf('\n')
+    val lineStart = if (lastNewline == -1) 0 else lastNewline + 1
+    val before = text.substring(0, lineStart)
+    val line = text.substring(lineStart)
+
+    val bulletMatch = Regex("^(\\s*)([-*•]|\\d+\\.)\\s+").find(line)
+    return if (bulletMatch != null) {
+        before + line.substring(bulletMatch.value.length)
+    } else {
+        before + "- " + line
     }
 }

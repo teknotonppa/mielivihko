@@ -14,6 +14,10 @@
     <string name="search_hint">Hae muistioista</string>
 
     <string name="capture_placeholder">Mitä mielessä?</string>
+    <string name="capture_hint_list_syntax">Aloita rivi merkillä "-" tai "1." tehdäksesi listan.</string>
+    <string name="capture_toolbar_list">Listaksi</string>
+    <string name="capture_toolbar_add_another">Tallenna ja uusi</string>
+    <string name="capture_toolbar_done">Tallenna</string>
 
     <string name="group_today">Tänään</string>
     <string name="group_yesterday">Eilen</string>
