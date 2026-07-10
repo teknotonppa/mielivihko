@@ -177,9 +177,7 @@ private fun CaptureContent(
         CaptureImeToolbar(
             isContentEmpty = isContentEmpty,
             onListToggle = {
-                // List-toggle inserts "- " at start of current line. Cursor handled inside body via state hoist.
-                // Implemented by transforming the bodyText: find a "natural" insert point (start of last line if cursor unknown).
-                onBodyChange(toggleListPrefixOnLastLine(bodyText))
+                onBodyChange(addBulletsToAllLines(bodyText))
             },
             onSaveAndContinue = onSaveAndContinue,
             onSaveAndDismiss = onSaveAndDismiss,
@@ -387,22 +385,14 @@ private fun CheckBurst(burstKey: Int) {
 }
 
 /**
- * Toggle bullet prefix on the last (or only) line. Used by the `📋` toolbar button.
- *
- * Heuristic: operate on the current focus line — but since the cursor isn't hoisted to
- * this level, we operate on the LAST line (where the user is most likely typing). If
- * the last line already has a bullet marker, strip it; otherwise prepend "- ".
+ * Convert text to a bulleted list format: ensure every non-empty line starts with "- ".
+ * Lines that already have a bullet marker ( `-`, `*`, `•`, or `N.` ) are left untouched.
  */
-internal fun toggleListPrefixOnLastLine(text: String): String {
-    val lastNewline = text.lastIndexOf('\n')
-    val lineStart = if (lastNewline == -1) 0 else lastNewline + 1
-    val before = text.substring(0, lineStart)
-    val line = text.substring(lineStart)
-
-    val bulletMatch = Regex("^(\\s*)([-*•]|\\d+\\.)\\s+").find(line)
-    return if (bulletMatch != null) {
-        before + line.substring(bulletMatch.value.length)
-    } else {
-        before + "- " + line
+internal fun addBulletsToAllLines(text: String): String {
+    val bulletLine = Regex("^\\s*([-*•]|\\d+\\.)\\s+")
+    return text.lines().joinToString("\n") { line ->
+        if (line.isBlank()) line
+        else if (bulletLine.containsMatchIn(line)) line
+        else "- $line"
     }
 }

@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -125,7 +128,7 @@ fun HomeScreen(
         } else if (note.type == NoteType.CHECKLIST) {
             onChecklistOpen(note)
         } else {
-            viewModel.setDone(note.id, !note.done)
+            editorNoteId = note.id
         }
     }
     val onLongClickNote: (Note) -> Unit = { note ->
@@ -419,6 +422,20 @@ private fun HomeTopBar(
     val topBarBg = if (isScrolled) {
         if (isDark) MielivihkoColors.ScrimBlurDark else MielivihkoColors.ScrimBlurLight
     } else MaterialTheme.colorScheme.background
+    val searchFocus = remember { FocusRequester() }
+    var searchFieldEnabled by remember { mutableStateOf(false) }
+
+    // Enable focus only when user taps the search area. Auto-disable when query is cleared.
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotEmpty()) {
+            searchFieldEnabled = true
+            delay(200)
+            searchFocus.requestFocus()
+        } else {
+            searchFieldEnabled = false
+            searchFocus.freeFocus()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -434,6 +451,10 @@ private fun HomeTopBar(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(28.dp),
                 )
+                .clickable(onClick = {
+                    searchFieldEnabled = true
+                    searchFocus.requestFocus()
+                })
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -447,7 +468,10 @@ private fun HomeTopBar(
             BasicTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(searchFocus)
+                    .focusProperties { canFocus = searchFieldEnabled },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -684,7 +708,6 @@ private fun trailingClickHandler(
     onTextEditorOpen: (Note) -> Unit,
 ): (Note) -> Unit = { _ ->
     when {
-        note.done -> onSoftDelete(note.id)
         note.type == NoteType.CHECKLIST -> onChecklistOpen(note)
         else -> onTextEditorOpen(note)
     }

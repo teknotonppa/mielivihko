@@ -258,26 +258,19 @@ private fun TrailingArea(note: Note, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.width(6.dp))
+        } else if (note.done) {
+            // Show edit icon for done TEXT notes too — user can reopen via editor
         }
         IconButton(
             onClick = onClick,
             modifier = Modifier.size(44.dp),
         ) {
-            if (note.done) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Poista",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "Muokkaa",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = "Muokkaa",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
